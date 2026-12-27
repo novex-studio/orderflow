@@ -44,8 +44,9 @@ export async function AppShell({children}: {children: ReactNode}) {
           <div className="flex items-center gap-2">
             <button className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs text-zinc-500 transition hover:text-white sm:flex"><Search size={14}/>{t("common.search")}<kbd className="ml-5 rounded border border-line px-1.5 py-0.5 text-[10px]">⌘ K</kbd></button>
             <button aria-label={t("common.notifications")} className="rounded-lg border border-line p-2 text-zinc-400 hover:text-white"><Bell size={16}/></button>
+            <Link href="/login" className="hidden rounded-lg border border-line px-3 py-2 text-xs text-zinc-300 transition hover:border-accent/50 hover:text-white sm:inline-flex">{t("common.signIn")}</Link>
+            <Link href="/register" className="hidden rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white transition hover:bg-accent/90 sm:inline-flex">{t("common.getStarted")}</Link>
             <LanguageSwitcher/>
-            <div className="ml-1 flex h-8 w-8 items-center justify-center rounded-full border border-accent/30 bg-accent/15 text-xs font-semibold text-violet-200">N</div>
           </div>
         </header>
         <nav aria-label="Primary navigation" className="flex gap-1 overflow-x-auto border-b border-line bg-[#0d0d10] px-3 py-2 md:hidden">
