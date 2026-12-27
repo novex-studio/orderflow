@@ -6,6 +6,7 @@ import {z} from "zod";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
+import {writeAuditLog} from "@/lib/audit";
 
 const customerSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -30,7 +31,7 @@ export async function createCustomer(formData: FormData) {
   });
   if (!parsed.success) back(locale, "invalid");
 
-  await prisma.customer.create({
+  const created = await prisma.customer.create({
     data: {
       organizationId: workspace.organization.id,
       name: parsed.data.name,
@@ -39,6 +40,7 @@ export async function createCustomer(formData: FormData) {
       notes: parsed.data.notes || null
     }
   });
+  await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CUSTOMER_CREATED",entityType:"CUSTOMER",entityId:created.id,summary:`Created customer ${created.name}`});
   revalidatePath(`/${locale}/customers`);
   back(locale);
 }
@@ -66,6 +68,7 @@ export async function updateCustomer(formData: FormData) {
     }
   });
   if (result.count !== 1) back(locale, "notfound");
+  await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CUSTOMER_UPDATED",entityType:"CUSTOMER",entityId:id,summary:"Updated customer"});
   revalidatePath(`/${locale}/customers`);
   back(locale);
 }
@@ -84,6 +87,7 @@ export async function deleteCustomer(formData: FormData) {
     throw error;
   }
   if (result.count !== 1) back(locale, "notfound");
+  await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CUSTOMER_DELETED",entityType:"CUSTOMER",entityId:id,summary:"Deleted customer"});
   revalidatePath(`/${locale}/customers`);
   back(locale);
 }
