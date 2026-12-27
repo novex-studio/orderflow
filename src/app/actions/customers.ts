@@ -3,6 +3,7 @@
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
 import {z} from "zod";
+import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
 
@@ -75,9 +76,13 @@ export async function deleteCustomer(formData: FormData) {
   if (!workspace) back(locale, "forbidden");
   const id = String(formData.get("id") ?? "");
   if (!id) back(locale, "invalid");
-  const result = await prisma.customer.deleteMany({
-    where: {id, organizationId: workspace.organization.id}
-  });
+  let result;
+  try {
+    result = await prisma.customer.deleteMany({where: {id, organizationId: workspace.organization.id}});
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") back(locale, "used");
+    throw error;
+  }
   if (result.count !== 1) back(locale, "notfound");
   revalidatePath(`/${locale}/customers`);
   back(locale);
