@@ -1,4 +1,4 @@
-import {getLocale,getTranslations} from "next-intl/server";
+import {getLocale} from "next-intl/server";
 import {Bell,Check} from "lucide-react";
 import {PageHeading} from "@/components/page-heading";
 import {Link} from "@/i18n/navigation";
@@ -7,7 +7,7 @@ import {prisma} from "@/lib/prisma";
 import {markNotificationRead} from "@/app/actions/notifications";
 
 export default async function NotificationsPage() {
-  const [t,locale,workspace]=await Promise.all([getTranslations(),getLocale(),getActiveWorkspace("VIEWER")]);
+  const [locale,workspace]=await Promise.all([getLocale(),getActiveWorkspace("VIEWER")]);
   const ru=locale==="ru";
   if(!workspace) return <><PageHeading title={ru?"Уведомления":"Notifications"} subtitle={ru?"События вашей компании":"Workspace activity"}/><div className="surface rounded-2xl p-8 text-center"><p className="text-sm text-zinc-400">{ru?"Сначала войдите и выберите компанию.":"Sign in and select a workspace first."}</p><Link href="/login" className="mt-4 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold">{ru?"Войти":"Sign in"}</Link></div></>;
   const notifications=await prisma.notification.findMany({where:{organizationId:workspace.organization.id,recipientMembershipId:workspace.membership.id},orderBy:{createdAt:"desc"},take:50});
