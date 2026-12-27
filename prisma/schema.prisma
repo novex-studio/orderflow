@@ -55,6 +55,8 @@ model Organization {
   orderEvents OrderEvent[]
   telegramIdentities TelegramIdentity[]
   notifications Notification[]
+  auditLogs AuditLog[]
+  invitations Invitation[]
 }
 
 model Membership {
@@ -216,6 +218,39 @@ model Notification {
   @@index([organizationId, recipientMembershipId, readAt])
 }
 
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  actorUserId    String?
+  actorName      String?
+  actorEmail     String?
+  action         String
+  entityType     String
+  entityId       String?
+  summary        String
+  metadata       Json?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@index([organizationId, createdAt])
+  @@index([organizationId, entityType, entityId])
+}
+
+model Invitation {
+  id               String         @id @default(cuid())
+  organizationId   String
+  email            String
+  role             MembershipRole
+  tokenHash        String         @unique
+  invitedByUserId  String
+  expiresAt        DateTime
+  acceptedAt       DateTime?
+  acceptedByUserId String?
+  createdAt        DateTime       @default(now())
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@index([organizationId, email, acceptedAt])
+  @@index([expiresAt])
+}
 
 model Session {
   id        String   @id @default(cuid())
