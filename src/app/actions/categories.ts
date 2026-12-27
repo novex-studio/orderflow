@@ -7,6 +7,7 @@ import {z} from "zod";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace,getLocaleValue} from "@/lib/workspace-access";
+import {writeAuditLog} from "@/lib/audit";
 
 const schema=z.object({name:z.string().trim().min(2).max(80)});
 function back(locale:string,error?:string):never {redirect(`/${locale}/products${error?`?error=${error}`:""}`);}
@@ -19,7 +20,7 @@ export async function createCategory(formData:FormData) {
   const parsed=schema.safeParse({name:formData.get("name")});
   if(!parsed.success) back(locale,"invalid-category");
   const base=slugify(parsed.data.name)||"category";
-  try {await prisma.category.create({data:{organizationId:workspace.organization.id,name:parsed.data.name,slug:`${base}-${randomUUID().slice(0,6)}`}});}
+  try {const created=await prisma.category.create({data:{organizationId:workspace.organization.id,name:parsed.data.name,slug:`${base}-${randomUUID().slice(0,6)}`}});await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CATEGORY_CREATED",entityType:"CATEGORY",entityId:created.id,summary:`Created category ${created.name}`});}
   catch(error) {if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002") back(locale,"duplicate-category");throw error;}
   revalidatePath(`/${locale}/products`); back(locale);
 }
@@ -30,7 +31,7 @@ export async function deleteCategory(formData:FormData) {
   if(!workspace) back(locale,"forbidden");
   const id=String(formData.get("id")??"");
   if(!id) back(locale,"invalid-category");
-  try {const result=await prisma.category.deleteMany({where:{id,organizationId:workspace.organization.id}});if(result.count!==1) back(locale,"notfound");}
+  try {const result=await prisma.category.deleteMany({where:{id,organizationId:workspace.organization.id}});if(result.count!==1) back(locale,"notfound");await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CATEGORY_DELETED",entityType:"CATEGORY",entityId:id,summary:"Deleted category"});}
   catch(error) {if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2003") back(locale,"category-used");throw error;}
   revalidatePath(`/${locale}/products`); back(locale);
 }
