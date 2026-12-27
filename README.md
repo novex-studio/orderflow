@@ -81,3 +81,7 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 ## Portfolio note
 
 The dashboard's sample figures and sample rows are illustrative demo data. They are not real business metrics. This repository is a work in progress and does not claim that unfinished integrations are live.
+
+## Database provisioning
+
+The repository includes a manually gated GitHub Actions workflow for applying the Prisma schema to the configured Neon database. Keep database credentials in GitHub Actions secrets; never commit them.
