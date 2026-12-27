@@ -10,7 +10,7 @@ const items = [
   {key:"products",href:"/products",icon:Package},
   {key:"customers",href:"/customers",icon:Users},
   {key:"analytics",href:"/analytics",icon:ChartNoAxesCombined},
-];
+] as const;
 
 export async function AppShell({children}: {children: ReactNode}) {
   const t = await getTranslations();
