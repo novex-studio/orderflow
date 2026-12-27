@@ -19,13 +19,15 @@
     "loading": "Preview only",
     "language": "Language",
     "signIn": "Sign in",
-    "getStarted": "Get started"
+    "getStarted": "Get started",
+    "live": "LIVE WORKSPACE",
+    "workspaceRequired": "Create a workspace to start managing live business data."
   },
   "dashboard": {
     "eyebrow": "WORKSPACE OVERVIEW",
     "title": "Good morning",
     "subtitle": "Here’s what’s happening with your business today.",
-    "revenue": "Gross order value",
+    "revenue": "Completed order value",
     "orders": "Total orders",
     "customers": "Customers",
     "conversion": "Completion rate",

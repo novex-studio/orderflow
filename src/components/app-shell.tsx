@@ -70,7 +70,7 @@ export async function AppShell({children}: {children: ReactNode}) {
           {items.map(({key,href,icon:Icon}) => <Link key={key} href={href} className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-zinc-400 hover:bg-white/[.05] hover:text-white"><Icon size={14}/>{t(`nav.${key}`)}</Link>)}
           <Link href="/settings" className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-zinc-400 hover:bg-white/[.05] hover:text-white"><Settings size={14}/>{t("nav.settings")}</Link>
         </nav>
-        <div className="border-b border-accent/15 bg-accent/[.055] px-5 py-2 text-center text-[10px] font-semibold tracking-[.12em] text-violet-200 md:px-9">{t("common.demo")} <span className="ml-2 font-normal tracking-normal text-zinc-500">— {t("dashboard.noLive")}</span></div>
+        {workspaceContext?.activeMembership ? <div className="border-b border-emerald-500/15 bg-emerald-500/[.045] px-5 py-2 text-center text-[10px] font-semibold tracking-[.12em] text-emerald-300 md:px-9">{t("common.live")} <span className="ml-2 font-normal tracking-normal text-zinc-500">— {workspaceContext.activeMembership.organization.name}</span></div> : <div className="border-b border-accent/15 bg-accent/[.055] px-5 py-2 text-center text-[10px] font-semibold tracking-[.12em] text-violet-200 md:px-9">{t("common.demo")} <span className="ml-2 font-normal tracking-normal text-zinc-500">— {workspaceContext?.session ? t("common.workspaceRequired") : t("dashboard.noLive")}</span></div>}
         <div className="mx-auto max-w-[1440px] px-5 py-8 md:px-9 md:py-10">{children}</div>
       </main>
     </div>
