@@ -50,7 +50,9 @@ export async function createOrder(formData: FormData) {
   const orderNumber=`ORD-${randomUUID().slice(0,8).toUpperCase()}`;
   await prisma.$transaction(async tx=>{
     const order=await tx.order.create({data:{organizationId,customerId,orderNumber,status:"PENDING",currency,subtotalAmount:totalAmount,totalAmount,note:parsed.data.note||null,items:{create:items}}});
-    await tx.orderEvent.create({data:{organizationId,orderId:order.id,actorMembershipId:workspace.membership.id,type:"ORDER_CREATED",payload:{orderNumber,itemCount:items.length} as Prisma.InputJsonValue}});\n    const recipients=await tx.membership.findMany({where:{organizationId,role:{in:["OWNER","ADMIN","MANAGER"]}},select:{id:true}});\n    if(recipients.length) await tx.notification.createMany({data:recipients.map(recipient=>({organizationId,recipientMembershipId:recipient.id,type:"ORDER_CREATED",title:"New order",body:`${orderNumber} · ${items.length} item(s) · ${currency}`}))});
+    await tx.orderEvent.create({data:{organizationId,orderId:order.id,actorMembershipId:workspace.membership.id,type:"ORDER_CREATED",payload:{orderNumber,itemCount:items.length} as Prisma.InputJsonValue}});
+    const recipients=await tx.membership.findMany({where:{organizationId,role:{in:["OWNER","ADMIN","MANAGER"]}},select:{id:true}});
+    if(recipients.length) await tx.notification.createMany({data:recipients.map(recipient=>({organizationId,recipientMembershipId:recipient.id,type:"ORDER_CREATED",title:"New order",body:`${orderNumber} · ${items.length} item(s) · ${currency}`}))});
   });
   revalidatePath(`/${locale}/orders`); revalidatePath(`/${locale}`); back(locale);
 }
