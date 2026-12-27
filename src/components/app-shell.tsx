@@ -1,6 +1,6 @@
 import {ReactNode} from "react";
 import {getLocale, getTranslations} from "next-intl/server";
-import {LayoutDashboard, ShoppingBag, Package, Users, ChartNoAxesCombined, Settings, Search, Bell, LifeBuoy, Command} from "lucide-react";
+import {LayoutDashboard, ShoppingBag, Package, Users, ChartNoAxesCombined, Settings, Search, Bell, LifeBuoy, Command, UsersRound, Activity} from "lucide-react";
 import {Link} from "@/i18n/navigation";
 import {LanguageSwitcher} from "./language-switcher";
 import {WorkspaceSwitcher} from "./workspace-switcher";
@@ -12,6 +12,8 @@ const items = [
   {key:"products",href:"/products",icon:Package},
   {key:"customers",href:"/customers",icon:Users},
   {key:"analytics",href:"/analytics",icon:ChartNoAxesCombined},
+  {key:"team",href:"/team",icon:UsersRound},
+  {key:"activity",href:"/activity",icon:Activity},
 ] as const;
 
 export async function AppShell({children}: {children: ReactNode}) {
