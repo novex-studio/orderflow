@@ -66,7 +66,7 @@ export async function updateProduct(formData: FormData) {
   const priceAmount = parseMinorUnits(formData.get("price"));
   if (!id || !parsed.success || priceAmount === null || priceAmount <= 0) back(locale, "invalid");
 
-  let result;
+  let result: Prisma.BatchPayload;
   try {
   result = await prisma.product.updateMany({
     where: {id, organizationId: workspace.organization.id},
