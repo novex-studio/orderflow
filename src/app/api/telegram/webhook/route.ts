@@ -75,6 +75,7 @@ export async function POST(request:NextRequest) {
     if(normalized==="/catalog") {
       const identity=await prisma.telegramIdentity.findFirst({
         where:{telegramUserId:String(telegramUserId),chatId:String(chatId)},
+        orderBy:{linkedAt:"desc"},
         include:{organization:{select:{name:true,currency:true,locale:true}}}
       });
       if(!identity) {
