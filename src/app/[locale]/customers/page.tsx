@@ -15,7 +15,7 @@ export default async function CustomersPage({searchParams}: Props) {
   const customers=await prisma.customer.findMany({where:{organizationId:workspace.organization.id},orderBy:{createdAt:"desc"}});
   const canWrite=["OWNER","ADMIN","MANAGER"].includes(workspace.membership.role);
   const canDelete=["OWNER","ADMIN"].includes(workspace.membership.role);
-  const errors:Record<string,string>={forbidden:ru?"Недостаточно прав.":"You don't have permission.",invalid:ru?"Проверьте имя и email.":"Check the name and email.",notfound:ru?"Клиент не найден.":"Customer not found."};
+  const errors:Record<string,string>={forbidden:ru?"Недостаточно прав.":"You don't have permission.",invalid:ru?"Проверьте имя и email.":"Check the name and email.",notfound:ru?"Клиент не найден.":"Customer not found.",used:ru?"Нельзя удалить клиента с историей заказов.":"Customers with order history cannot be deleted."};
   return <>
     <PageHeading title={t("customers.title")} subtitle={t("customers.subtitle")}/>
     {query.error&&<p role="alert" className="mb-5 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300">{errors[query.error]??query.error}</p>}
