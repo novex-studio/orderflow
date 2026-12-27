@@ -1,4 +1,4 @@
-import {cookies} from "next/headers";
+import {cookies, headers} from "next/headers";
 import {auth, isAuthConfigured} from "@/lib/auth";
 import {prisma} from "@/lib/prisma";
 
@@ -7,7 +7,7 @@ export const ACTIVE_WORKSPACE_COOKIE = "orderflow_workspace";
 export async function getWorkspaceContext() {
   if (!isAuthConfigured()) return null;
 
-  const session = await auth.api.getSession({headers: await (await import("next/headers")).headers()});
+  const session = await auth.api.getSession({headers: await headers()});
   if (!session) return null;
 
   const memberships = await prisma.membership.findMany({
