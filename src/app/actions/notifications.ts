@@ -1,0 +1,20 @@
+"use server";
+
+import {revalidatePath} from "next/cache";
+import {redirect} from "next/navigation";
+import {getActiveWorkspace,getLocaleValue} from "@/lib/workspace-access";
+import {prisma} from "@/lib/prisma";
+
+export async function markNotificationRead(formData:FormData) {
+  const locale=getLocaleValue(formData.get("locale"));
+  const workspace=await getActiveWorkspace("VIEWER");
+  if(!workspace) redirect(`/${locale}/login`);
+  const id=String(formData.get("id")??"");
+  if(!id) redirect(`/${locale}/notifications`);
+  await prisma.notification.updateMany({
+    where:{id,organizationId:workspace.organization.id,recipientMembershipId:workspace.membership.id},
+    data:{readAt:new Date()}
+  });
+  revalidatePath(`/${locale}/notifications`);
+  redirect(`/${locale}/notifications`);
+}
