@@ -15,7 +15,7 @@ export default async function ProductsPage({searchParams}: Props) {
   const products = await prisma.product.findMany({where:{organizationId:workspace.organization.id},orderBy:{createdAt:"desc"}});
   const canWrite = ["OWNER","ADMIN","MANAGER"].includes(workspace.membership.role);
   const canDelete = ["OWNER","ADMIN"].includes(workspace.membership.role);
-  const errors: Record<string,string> = {forbidden: ru ? "Недостаточно прав для этого действия." : "You don't have permission to do that.",invalid: ru ? "Проверьте название и цену." : "Check the product name and price.",notfound: ru ? "Товар не найден." : "Product not found."};
+  const errors: Record<string,string> = {forbidden: ru ? "Недостаточно прав для этого действия." : "You don't have permission to do that.",invalid: ru ? "Проверьте название и цену." : "Check the product name and price.",notfound: ru ? "Товар не найден." : "Product not found.",duplicate: ru ? "Такой SKU уже используется в этой компании." : "That SKU is already used in this workspace.",used: ru ? "Нельзя удалить товар, который есть в заказах. Деактивируйте его." : "This product is used in orders. Deactivate it instead."};
   return <>
     <PageHeading title={t("products.title")} subtitle={t("products.subtitle")}/>
     {query.error && <p role="alert" className="mb-5 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300">{errors[query.error] ?? query.error}</p>}
