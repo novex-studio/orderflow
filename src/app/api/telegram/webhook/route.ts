@@ -66,7 +66,7 @@ export async function POST(request:NextRequest) {
       await prisma.telegramIdentity.upsert({
         where:{organizationId_telegramUserId:{organizationId:organization.id,telegramUserId:String(telegramUserId)}},
         create:{organizationId:organization.id,telegramUserId:String(telegramUserId),chatId:String(chatId),username:message?.from?.username??null},
-        update:{chatId:String(chatId),username:message?.from?.username??null}
+        update:{chatId:String(chatId),username:message?.from?.username??null,linkedAt:new Date()}
       });
       await reply(chatId,`You are connected to ${organization.name}. Send /catalog to browse available products.`);
       return NextResponse.json({ok:true});
