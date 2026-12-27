@@ -6,6 +6,7 @@ import {z} from "zod";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace,getLocaleValue,parseMinorUnits} from "@/lib/workspace-access";
+import {writeAuditLog} from "@/lib/audit";
 
 const productSchema=z.object({
   name:z.string().trim().min(2).max(120),
@@ -28,7 +29,8 @@ export async function createProduct(formData:FormData) {
     if(!category) back(locale,"category");
   }
   try {
-    await prisma.product.create({data:{organizationId:workspace.organization.id,name:parsed.data.name,description:parsed.data.description||null,sku:parsed.data.sku||null,categoryId:parsed.data.categoryId||null,priceAmount,currency:workspace.organization.currency,active:parsed.data.active}});
+    const created=await prisma.product.create({data:{organizationId:workspace.organization.id,name:parsed.data.name,description:parsed.data.description||null,sku:parsed.data.sku||null,categoryId:parsed.data.categoryId||null,priceAmount,currency:workspace.organization.currency,active:parsed.data.active}});
+    await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"PRODUCT_CREATED",entityType:"PRODUCT",entityId:created.id,summary:`Created product ${created.name}`});
   } catch(error) {if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002") back(locale,"duplicate");throw error;}
   revalidatePath(`/${locale}/products`); back(locale);
 }
@@ -50,6 +52,7 @@ export async function updateProduct(formData:FormData) {
     result=await prisma.product.updateMany({where:{id,organizationId:workspace.organization.id},data:{name:parsed.data.name,description:parsed.data.description||null,sku:parsed.data.sku||null,categoryId:parsed.data.categoryId||null,priceAmount,active:parsed.data.active}});
   } catch(error) {if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002") back(locale,"duplicate");throw error;}
   if(result.count!==1) back(locale,"notfound");
+  await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"PRODUCT_UPDATED",entityType:"PRODUCT",entityId:id,summary:"Updated product"});
   revalidatePath(`/${locale}/products`); back(locale);
 }
 
@@ -63,5 +66,6 @@ export async function deleteProduct(formData:FormData) {
   try {result=await prisma.product.deleteMany({where:{id,organizationId:workspace.organization.id}});}
   catch(error) {if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2003") back(locale,"used");throw error;}
   if(result.count!==1) back(locale,"notfound");
+  await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"PRODUCT_DELETED",entityType:"PRODUCT",entityId:id,summary:"Deleted product"});
   revalidatePath(`/${locale}/products`); back(locale);
 }
