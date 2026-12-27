@@ -31,9 +31,6 @@ model User {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   memberships       Membership[]
-  orderEvents       OrderEvent[]
-  telegramIdentity  TelegramIdentity[]
-  notifications     Notification[]
 }
 
 model Organization {
@@ -65,6 +62,11 @@ model Membership {
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  orderEvents       OrderEvent[]
+  telegramIdentities TelegramIdentity[]
+  notifications     Notification[]
+
+  @@unique([id, organizationId])
   @@unique([organizationId, userId])
   @@index([userId])
 }
@@ -169,13 +171,13 @@ model OrderEvent {
   id             String       @id @default(cuid())
   organizationId String
   orderId        String
-  actorUserId    String?
-  type           String
-  payload        Json?
-  createdAt      DateTime     @default(now())
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  order          Order        @relation(fields: [orderId, organizationId], references: [id, organizationId], onDelete: Cascade)
-  actor          User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorMembershipId String?
+  type              String
+  payload           Json?
+  createdAt         DateTime     @default(now())
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order             Order        @relation(fields: [orderId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  actorMembership   Membership?  @relation(fields: [actorMembershipId, organizationId], references: [id, organizationId], onDelete: Restrict)
 
   @@index([organizationId, orderId, createdAt])
 }
@@ -183,29 +185,29 @@ model OrderEvent {
 model TelegramIdentity {
   id             String       @id @default(cuid())
   organizationId String
-  userId         String?
+  membershipId  String?
   telegramUserId String
   chatId         String?
   username       String?
   linkedAt       DateTime     @default(now())
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  membership     Membership?  @relation(fields: [membershipId, organizationId], references: [id, organizationId], onDelete: Restrict)
 
   @@unique([organizationId, telegramUserId])
-  @@index([userId])
+  @@index([membershipId, organizationId])
 }
 
 model Notification {
   id                String       @id @default(cuid())
   organizationId    String
-  recipientUserId   String?
-  type              String
-  title             String
-  body              String
-  readAt            DateTime?
-  createdAt         DateTime     @default(now())
-  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  recipient         User?        @relation(fields: [recipientUserId], references: [id], onDelete: SetNull)
+  recipientMembershipId String?
+  type                  String
+  title                 String
+  body                  String
+  readAt                DateTime?
+  createdAt             DateTime     @default(now())
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  recipientMembership  Membership?  @relation(fields: [recipientMembershipId, organizationId], references: [id, organizationId], onDelete: Restrict)
 
-  @@index([organizationId, recipientUserId, readAt])
+  @@index([organizationId, recipientMembershipId, readAt])
 }
