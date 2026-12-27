@@ -63,7 +63,6 @@ export async function createOrder(formData: FormData) {
         note: parsed.data.note || null,
         items: {
           create: [{
-            organizationId,
             productId: product.id,
             nameSnapshot: product.name,
             skuSnapshot: product.sku,
