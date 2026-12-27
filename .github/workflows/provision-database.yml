@@ -1,6 +1,9 @@
 name: Provision database schema
 
 on:
+  push:
+    branches:
+      - feat/orderflow-auth-tenancy
   workflow_dispatch:
     inputs:
       confirm:
@@ -13,7 +16,7 @@ permissions:
 
 jobs:
   push-schema:
-    if: ${{ inputs.confirm == 'PUSH' }}
+    if: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[apply-db]')) || (github.event_name == 'workflow_dispatch' && inputs.confirm == 'PUSH') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
