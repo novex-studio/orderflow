@@ -1,0 +1,84 @@
+"use server";
+
+import {revalidatePath} from "next/cache";
+import {redirect} from "next/navigation";
+import {z} from "zod";
+import {prisma} from "@/lib/prisma";
+import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
+
+const customerSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(254).optional().or(z.literal("")),
+  phone: z.string().trim().max(40).optional(),
+  notes: z.string().trim().max(1000).optional()
+});
+
+function back(locale: string, error?: string): never {
+  redirect(`/${locale}/customers${error ? `?error=${error}` : ""}`);
+}
+
+export async function createCustomer(formData: FormData) {
+  const locale = getLocaleValue(formData.get("locale"));
+  const workspace = await getActiveWorkspace("MANAGER");
+  if (!workspace) back(locale, "forbidden");
+  const parsed = customerSchema.safeParse({
+    name: formData.get("name"),
+    email: formData.get("email") || "",
+    phone: formData.get("phone") || undefined,
+    notes: formData.get("notes") || undefined
+  });
+  if (!parsed.success) back(locale, "invalid");
+
+  await prisma.customer.create({
+    data: {
+      organizationId: workspace.organization.id,
+      name: parsed.data.name,
+      email: parsed.data.email || null,
+      phone: parsed.data.phone || null,
+      notes: parsed.data.notes || null
+    }
+  });
+  revalidatePath(`/${locale}/customers`);
+  back(locale);
+}
+
+export async function updateCustomer(formData: FormData) {
+  const locale = getLocaleValue(formData.get("locale"));
+  const workspace = await getActiveWorkspace("MANAGER");
+  if (!workspace) back(locale, "forbidden");
+  const id = String(formData.get("id") ?? "");
+  const parsed = customerSchema.safeParse({
+    name: formData.get("name"),
+    email: formData.get("email") || "",
+    phone: formData.get("phone") || undefined,
+    notes: formData.get("notes") || undefined
+  });
+  if (!id || !parsed.success) back(locale, "invalid");
+
+  const result = await prisma.customer.updateMany({
+    where: {id, organizationId: workspace.organization.id},
+    data: {
+      name: parsed.data.name,
+      email: parsed.data.email || null,
+      phone: parsed.data.phone || null,
+      notes: parsed.data.notes || null
+    }
+  });
+  if (result.count !== 1) back(locale, "notfound");
+  revalidatePath(`/${locale}/customers`);
+  back(locale);
+}
+
+export async function deleteCustomer(formData: FormData) {
+  const locale = getLocaleValue(formData.get("locale"));
+  const workspace = await getActiveWorkspace("ADMIN");
+  if (!workspace) back(locale, "forbidden");
+  const id = String(formData.get("id") ?? "");
+  if (!id) back(locale, "invalid");
+  const result = await prisma.customer.deleteMany({
+    where: {id, organizationId: workspace.organization.id}
+  });
+  if (result.count !== 1) back(locale, "notfound");
+  revalidatePath(`/${locale}/customers`);
+  back(locale);
+}
