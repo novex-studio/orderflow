@@ -17,7 +17,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 
 ### Completed foundation
 - Next.js App Router, TypeScript, Tailwind CSS and next-intl.
-- Responsive application shell and bilingual demo dashboard.
+- Responsive bilingual application shell with live workspace state.
 - Initial Prisma/PostgreSQL data model with tenant-scoped compound relations.
 - CI workflow for Prisma validation, TypeScript, ESLint and production build.
 
@@ -27,11 +27,18 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Registration and sign-in forms in English and Russian.
 - Server-side membership and role-checking helpers.
 - Server action for creating an organization and assigning its creator the Owner role.
+- Active workspace selector backed by an HTTP-only cookie and server-side membership validation.
+
+### Database-backed business operations
+- Tenant-scoped product creation, editing and deletion with SKU uniqueness handling.
+- Tenant-scoped customer creation, editing and deletion; customers referenced by orders cannot be deleted.
+- Order creation from active catalog products with server-calculated totals, status updates and order event history.
+- Role-based permissions enforced in server actions: Viewer read-only; Manager create/update; Admin and Owner may also delete.
+- Live dashboard metrics and recent orders; completed order value excludes draft, pending, in-progress and cancelled orders.
 
 ### Not yet production-ready
-- A PostgreSQL database and production auth secret must be configured before authentication can be used.
-- Organization selection/onboarding UI is not finished.
-- Products, customers and orders still use demo/placeholder content; database CRUD is not yet complete.
+- Email verification, password reset, rate limiting, audit logging, automated security tests and production migrations still need to be completed.
+- Order creation currently supports one product line per order; multi-line cart editing is planned.
 - Telegram workflows, live analytics, notifications, billing and payments are not implemented.
 - Email verification, password reset, rate limiting, audit logging, automated security tests and production migrations still need to be completed.
 
@@ -67,20 +74,20 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 - Use composite tenant-scoped relations to prevent cross-organization references.
 - Keep secrets in environment variables.
 - Store monetary values as integer minor units, never floating point.
-- Exclude unpaid and cancelled orders from revenue calculations.
+- Do not label order value as paid revenue until payment-state tracking exists; the dashboard currently shows completed order value only.
 
 ## Roadmap
 
 1. Foundation and bilingual responsive UI.
 2. Authentication, workspace onboarding and tenant authorization.
-3. Database-backed products, categories, customers and orders.
+3. Expand business operations with multi-line orders, categories, search and pagination.
 4. Shared Telegram bot with validated organization deep links.
-5. Live analytics, audit trail and notifications.
+5. Advanced live analytics, audit trail and notifications.
 6. Automated tests, security hardening and production deployment.
 
 ## Portfolio note
 
-The dashboard's sample figures and sample rows are illustrative demo data. They are not real business metrics. This repository is a work in progress and does not claim that unfinished integrations are live.
+The authenticated dashboard reads real workspace data. Users without an active workspace see an onboarding prompt. Telegram, payment processing, advanced analytics and production hardening remain unfinished.
 
 ## Database provisioning
 
