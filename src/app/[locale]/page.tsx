@@ -1,5 +1,5 @@
 import {getLocale, getTranslations} from "next-intl/server";
-import {ArrowUpRight, ShoppingCart, Users, Wallet, CheckCircle2, Package, Plus} from "lucide-react";
+import {ShoppingCart, Users, Wallet, CheckCircle2, Package, Plus} from "lucide-react";
 import {PageHeading} from "@/components/page-heading";
 import {Link} from "@/i18n/navigation";
 import {prisma} from "@/lib/prisma";
