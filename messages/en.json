@@ -5,7 +5,9 @@
     "products": "Products",
     "customers": "Customers",
     "analytics": "Analytics",
-    "settings": "Settings"
+    "settings": "Settings",
+    "team": "Team",
+    "activity": "Activity"
   },
   "common": {
     "demo": "DEMO DATA",
