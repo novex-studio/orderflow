@@ -108,3 +108,5 @@ The repository includes a manually gated GitHub Actions workflow for applying th
 5. Users can send `/catalog` to browse active products for the most recently opened workspace in that Telegram chat.
 
 Never expose either Telegram secret in browser code or commit it to the repository.
+
+Database schema changes are applied only by the gated `Provision database schema` workflow on this feature branch; the workflow validates the Prisma schema and runs `prisma db push` against the configured Neon database secret. It does not use `--accept-data-loss`.
