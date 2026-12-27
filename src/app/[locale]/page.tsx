@@ -23,7 +23,7 @@ export default async function DashboardPage() {
     <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {stats.map(({key,value,change,up,icon:Icon}) => <section key={key} className="surface rounded-2xl p-5">
         <div className="flex items-center justify-between"><span className="text-xs text-zinc-500">{t(`dashboard.${key}`)}</span><span className="rounded-lg bg-white/[.045] p-2 text-zinc-400"><Icon size={16}/></span></div>
-        <div className="mt-4 flex items-end justify-between"><strong className="text-[27px] font-semibold tracking-[-.04em]">{value}</strong><span className={`mb-1 flex items-center gap-1 text-[11px] ${up?"text-emerald-400":"text-amber-400"}`}>{up?<ArrowUpRight size={13}/>:<ArrowDownRight size={13}/ >}{change}</span></div>
+        <div className="mt-4 flex items-end justify-between"><strong className="text-[27px] font-semibold tracking-[-.04em]">{value}</strong><span className={`mb-1 flex items-center gap-1 text-[11px] ${up?"text-emerald-400":"text-amber-400"}`}>{up?<ArrowUpRight size={13}/>:<ArrowDownRight size={13}/>}{change}</span></div>
         <div className="mt-2 text-[10px] text-zinc-600">{t("common.thisMonth")} · sample metric</div>
       </section>)}
     </div>
