@@ -86,6 +86,9 @@ export async function removeMember(formData: FormData) {
   if (!target || target.role === "OWNER") return;
   if (workspace.membership.role !== "OWNER" && target.role === "ADMIN") return;
   await prisma.$transaction(async tx => {
+    await tx.orderEvent.updateMany({where: {organizationId: workspace.organization.id, actorMembershipId: id}, data: {actorMembershipId: null}});
+    await tx.telegramIdentity.deleteMany({where: {organizationId: workspace.organization.id, membershipId: id}});
+    await tx.notification.deleteMany({where: {organizationId: workspace.organization.id, recipientMembershipId: id}});
     await tx.auditLog.create({data: {
       organizationId: workspace.organization.id, actorUserId: workspace.session.user.id,
       actorName: workspace.session.user.name, actorEmail: workspace.session.user.email,
