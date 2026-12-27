@@ -41,6 +41,8 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Order entry supports multiple distinct product lines and quantity editing. Product categories, category assignment, and search/filtering across orders, products and customers are implemented. Results are currently capped at 100 per page; full pagination and advanced filtering remain future work.
 - Shared Telegram webhook supports organization-specific `shop_<slug>` deep links, tenant-scoped Telegram identity registration, and public active-catalog browsing. The same bot can serve multiple workspaces; `/catalog` uses the most recently opened workspace in that chat.
 - In-app notifications are created for Owners, Admins and Managers when a new order is placed, with a workspace-scoped inbox and mark-as-read action.
+- Workspace team management supports role-based member updates/removal and single-use email-bound invitation links (7-day expiry); invitations are manually shared, as no email delivery provider is configured.
+- Workspace activity combines order event history with an audit log for invitations and membership administration. Product/customer audit coverage can be expanded before production.
 - Analytics reads live tenant-scoped data for the last 30 days, compares it with the previous period, shows order status distribution and top completed products, and provides a manager-level CSV export of order details.
 - Telegram order placement and outbound Telegram notifications, email verification, password reset, rate limiting, audit logging, automated security tests and production migrations are not yet implemented.
 
@@ -85,7 +87,8 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 3. Expand business operations with multi-line orders, categories, and search/filtering (pagination remains planned).
 4. Shared Telegram bot with validated organization deep links.
 5. Customer order placement through Telegram and outbound Telegram notifications.
-6. Audit trail, automated tests, security hardening and production deployment.
+6. Team management, invitation acceptance and workspace activity history.
+7. Complete audit coverage, automated tests, security hardening and production deployment.
 
 ## Portfolio note
 
