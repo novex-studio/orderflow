@@ -3,6 +3,7 @@
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
 import {z} from "zod";
+import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, getLocaleValue, parseMinorUnits} from "@/lib/workspace-access";
 
@@ -31,6 +32,7 @@ export async function createProduct(formData: FormData) {
   const priceAmount = parseMinorUnits(formData.get("price"));
   if (!parsed.success || priceAmount === null || priceAmount <= 0) back(locale, "invalid");
 
+  try {
   await prisma.product.create({
     data: {
       organizationId: workspace.organization.id,
@@ -42,6 +44,10 @@ export async function createProduct(formData: FormData) {
       active: parsed.data.active
     }
   });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") back(locale, "duplicate");
+    throw error;
+  }
   revalidatePath(`/${locale}/products`);
   back(locale);
 }
@@ -60,7 +66,9 @@ export async function updateProduct(formData: FormData) {
   const priceAmount = parseMinorUnits(formData.get("price"));
   if (!id || !parsed.success || priceAmount === null || priceAmount <= 0) back(locale, "invalid");
 
-  const result = await prisma.product.updateMany({
+  let result;
+  try {
+  result = await prisma.product.updateMany({
     where: {id, organizationId: workspace.organization.id},
     data: {
       name: parsed.data.name,
@@ -70,6 +78,10 @@ export async function updateProduct(formData: FormData) {
       active: parsed.data.active
     }
   });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") back(locale, "duplicate");
+    throw error;
+  }
   if (result.count !== 1) back(locale, "notfound");
   revalidatePath(`/${locale}/products`);
   back(locale);
@@ -81,9 +93,13 @@ export async function deleteProduct(formData: FormData) {
   if (!workspace) back(locale, "forbidden");
   const id = String(formData.get("id") ?? "");
   if (!id) back(locale, "invalid");
-  const result = await prisma.product.deleteMany({
-    where: {id, organizationId: workspace.organization.id}
-  });
+  let result;
+  try {
+    result = await prisma.product.deleteMany({where: {id, organizationId: workspace.organization.id}});
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") back(locale, "used");
+    throw error;
+  }
   if (result.count !== 1) back(locale, "notfound");
   revalidatePath(`/${locale}/products`);
   back(locale);
