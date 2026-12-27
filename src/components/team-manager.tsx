@@ -1,6 +1,6 @@
 "use client";
 
-import {useState, useTransition} from "react";
+import {FormEvent, useState, useTransition} from "react";
 import {createInvitation, removeMember, revokeInvitation, updateMemberRole} from "@/app/actions/team";
 
 type Member = {id:string; role:string; user:{name:string|null;email:string}};
@@ -18,7 +18,7 @@ export function TeamManager({locale, members, invitations, canManage, isOwner}: 
     ROLE_FORBIDDEN:ru?"Только владелец может приглашать администраторов.":"Only the owner can invite admins.",
     ALREADY_MEMBER:ru?"Этот пользователь уже в команде.":"This user is already a member."
   };
-  function invite(event:React.FormEvent<HTMLFormElement>) {
+  function invite(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setError("");setLink("");
     startTransition(async()=>{
       const result=await createInvitation({email,role},locale);
