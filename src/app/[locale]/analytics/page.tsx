@@ -22,7 +22,7 @@ export default async function AnalyticsPage(){
     prisma.order.aggregate({where:{organizationId,status:"COMPLETED",createdAt:{gte:currentStart}},_sum:{totalAmount:true},_count:{_all:true}}),
     prisma.order.aggregate({where:{organizationId,status:"COMPLETED",createdAt:{gte:previousStart,lt:currentStart}},_sum:{totalAmount:true},_count:{_all:true}}),
     prisma.order.groupBy({by:["status"],where:{organizationId,createdAt:{gte:currentStart}},_count:{_all:true}}),
-    prisma.orderItem.groupBy({by:["nameSnapshot"],where:{organizationId,order:{organizationId,status:"COMPLETED",createdAt:{gte:currentStart}}},_sum:{lineTotalAmount:true,_count:{_all:true}},orderBy:{_sum:{lineTotalAmount:"desc"}},take:6}),
+    prisma.orderItem.groupBy({by:["nameSnapshot"],where:{organizationId,order:{organizationId,status:"COMPLETED",createdAt:{gte:currentStart}}},_sum:{lineTotalAmount:true},_count:{_all:true},orderBy:{_sum:{lineTotalAmount:"desc"}},take:6}),
     prisma.customer.count({where:{organizationId,createdAt:{gte:currentStart}}})
   ]);
   const currentValue=currentCompleted._sum.totalAmount??0;
