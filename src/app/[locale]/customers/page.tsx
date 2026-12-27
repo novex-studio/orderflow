@@ -6,13 +6,13 @@ import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace} from "@/lib/workspace-access";
 import {createCustomer, updateCustomer, deleteCustomer} from "@/app/actions/customers";
 
-type Props = {searchParams: Promise<{error?: string}>};
+type Props = {searchParams: Promise<{error?: string;q?:string}>};
 
 export default async function CustomersPage({searchParams}: Props) {
   const [t, locale, workspace, query] = await Promise.all([getTranslations(),getLocale(),getActiveWorkspace("VIEWER"),searchParams]);
-  const ru=locale==="ru";
+  const ru=locale==="ru",q=query.q?.trim()??"";
   if(!workspace) return <><PageHeading title={t("customers.title")} subtitle={t("customers.subtitle")}/><div className="surface rounded-2xl p-8 text-center"><h2 className="font-semibold">{ru?"Сначала создайте компанию":"Create a workspace first"}</h2><Link href="/workspaces/new" className="mt-5 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold">{ru?"Создать компанию":"Create workspace"}</Link></div></>;
-  const customers=await prisma.customer.findMany({where:{organizationId:workspace.organization.id},orderBy:{createdAt:"desc"}});
+  const customers=await prisma.customer.findMany({where:{organizationId:workspace.organization.id,...(q?{OR:[{name:{contains:q,mode:"insensitive"}},{email:{contains:q,mode:"insensitive"}},{phone:{contains:q,mode:"insensitive"}}]}:{})},orderBy:{createdAt:"desc"},take:100});
   const canWrite=["OWNER","ADMIN","MANAGER"].includes(workspace.membership.role);
   const canDelete=["OWNER","ADMIN"].includes(workspace.membership.role);
   const errors:Record<string,string>={forbidden:ru?"Недостаточно прав.":"You don't have permission.",invalid:ru?"Проверьте имя и email.":"Check the name and email.",notfound:ru?"Клиент не найден.":"Customer not found.",used:ru?"Нельзя удалить клиента с историей заказов.":"Customers with order history cannot be deleted."};
@@ -28,8 +28,8 @@ export default async function CustomersPage({searchParams}: Props) {
       <label className="text-xs text-zinc-400">{ru?"Заметки":"Notes"}<input name="notes" maxLength={1000} className="mt-1.5 w-full rounded-lg border border-line bg-[#0b0b0e] px-3 py-2.5 text-sm text-white outline-none focus:border-accent"/></label>
       <div className="md:col-span-2 flex justify-end"><button className="rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white">{ru?"Добавить клиента":"Add customer"}</button></div>
     </form></section>}
-    <section className="surface overflow-hidden rounded-2xl"><div className="border-b border-line px-5 py-4"><h2 className="text-sm font-semibold">{ru?"Клиентская база":"Customer directory"}</h2></div>
-      {customers.length===0?<div className="px-5 py-14 text-center"><Users className="mx-auto mb-3 text-zinc-600" size={24}/><p className="text-sm text-zinc-400">{ru?"Клиентов пока нет":"No customers yet"}</p></div>:
+    <section className="surface overflow-hidden rounded-2xl"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"><h2 className="text-sm font-semibold">{ru?"Клиентская база":"Customer directory"}</h2><form method="get" className="flex gap-2"><input name="q" defaultValue={q} placeholder={ru?"Имя, email или телефон":"Name, email or phone"} className="w-48 rounded-lg border border-line bg-[#0b0b0e] px-3 py-2 text-xs text-white"/><button className="rounded-lg border border-line px-3 py-2 text-xs text-zinc-300">{ru?"Найти":"Search"}</button></form></div>
+      {customers.length===0?<div className="px-5 py-14 text-center"><Users className="mx-auto mb-3 text-zinc-600" size={24}/><p className="text-sm text-zinc-400">{ru?"Клиенты не найдены":"No matching customers"}</p></div>:
       <div className="divide-y divide-line">{customers.map(customer=><div key={customer.id} className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
         {canWrite?<form action={updateCustomer} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"><input type="hidden" name="locale" value={locale}/><input type="hidden" name="id" value={customer.id}/>
           <input aria-label={ru?"Имя":"Name"} name="name" required defaultValue={customer.name} className="min-w-0 rounded-lg border border-line bg-[#0b0b0e] px-2.5 py-2 text-xs text-white"/>
