@@ -93,7 +93,7 @@ export async function deleteProduct(formData: FormData) {
   if (!workspace) back(locale, "forbidden");
   const id = String(formData.get("id") ?? "");
   if (!id) back(locale, "invalid");
-  let result;
+  let result: Prisma.BatchPayload;
   try {
     result = await prisma.product.deleteMany({where: {id, organizationId: workspace.organization.id}});
   } catch (error) {
