@@ -32,13 +32,13 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 ### Database-backed business operations
 - Tenant-scoped product creation, editing and deletion with SKU uniqueness handling.
 - Tenant-scoped customer creation, editing and deletion; customers referenced by orders cannot be deleted.
-- Order creation from active catalog products with server-calculated totals, status updates and order event history.
+- Order creation with up to 30 distinct active catalog products per order, server-calculated line and order totals, status updates and order event history.
 - Role-based permissions enforced in server actions: Viewer read-only; Manager create/update; Admin and Owner may also delete.
 - Live dashboard metrics and recent orders; completed order value excludes draft, pending, in-progress and cancelled orders.
 
 ### Not yet production-ready
 - Email verification, password reset, rate limiting, audit logging, automated security tests and production migrations still need to be completed.
-- Order creation currently supports one product line per order; multi-line cart editing is planned.
+- Order entry supports multiple distinct product lines and quantity editing. Product categories, category assignment, and search/filtering across orders, products and customers are implemented. Results are currently capped at 100 per page; full pagination and advanced filtering remain future work.
 - Telegram workflows, live analytics, notifications, billing and payments are not implemented.
 - Email verification, password reset, rate limiting, audit logging, automated security tests and production migrations still need to be completed.
 
@@ -80,7 +80,7 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 
 1. Foundation and bilingual responsive UI.
 2. Authentication, workspace onboarding and tenant authorization.
-3. Expand business operations with multi-line orders, categories, search and pagination.
+3. Expand business operations with multi-line orders, categories, and search/filtering (pagination remains planned).
 4. Shared Telegram bot with validated organization deep links.
 5. Advanced live analytics, audit trail and notifications.
 6. Automated tests, security hardening and production deployment.
