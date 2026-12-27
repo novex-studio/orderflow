@@ -39,7 +39,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 ### Not yet production-ready
 - Email verification, password reset, rate limiting, audit logging, automated security tests and production migrations still need to be completed.
 - Order entry supports multiple distinct product lines and quantity editing. Product categories, category assignment, and search/filtering across orders, products and customers are implemented. Results are currently capped at 100 per page; full pagination and advanced filtering remain future work.
-- Telegram workflows, live analytics, notifications, billing and payments are not implemented.
+- Shared Telegram webhook supports organization-specific `shop_<slug>` deep links, tenant-scoped Telegram identity registration, and public active-catalog browsing. The same bot can serve multiple workspaces; `/catalog` uses the most recently opened workspace in that chat.\n- In-app notifications are created for Owners, Admins and Managers when a new order is placed, with a workspace-scoped inbox and mark-as-read action. Telegram order placement and outbound Telegram notifications are not implemented.
 - Email verification, password reset, rate limiting, audit logging, automated security tests and production migrations still need to be completed.
 
 ## Stack
@@ -92,3 +92,5 @@ The authenticated dashboard reads real workspace data. Users without an active w
 ## Database provisioning
 
 The repository includes a manually gated GitHub Actions workflow for applying the Prisma schema to the configured Neon database. Keep database credentials in GitHub Actions secrets; never commit them.
+
+\n## Telegram webhook setup (development / preview)\n\n1. Create one bot with BotFather and set `TELEGRAM_BOT_TOKEN` as a server-only environment variable.\n2. Generate a long random `TELEGRAM_WEBHOOK_SECRET` and set it in the same environment.\n3. Deploy the application, then configure Telegram's webhook URL as `https://YOUR_HOST/api/telegram/webhook`, passing the same secret as Telegram's `secret_token` parameter to `setWebhook`.\n4. A workspace entry link uses `https://t.me/YOUR_BOT_USERNAME?start=shop_WORKSPACE_SLUG`. The slug is resolved server-side; clients cannot choose an organization ID.\n5. Users can send `/catalog` to browse active products for the most recently opened workspace in that Telegram chat.\n\nNever expose either Telegram secret in browser code or commit it to the repository.\n
