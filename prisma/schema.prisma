@@ -97,7 +97,7 @@ model Product {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  category       Category?    @relation(fields: [categoryId, organizationId], references: [id, organizationId], onDelete: SetNull)
+  category       Category?    @relation(fields: [categoryId, organizationId], references: [id, organizationId], onDelete: Restrict)
   orderItems     OrderItem[]
 
   @@unique([id, organizationId])
@@ -136,7 +136,7 @@ model Order {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  customer       Customer?    @relation(fields: [customerId, organizationId], references: [id, organizationId], onDelete: SetNull)
+  customer       Customer?    @relation(fields: [customerId, organizationId], references: [id, organizationId], onDelete: Restrict)
   items          OrderItem[]
   events         OrderEvent[]
 
@@ -159,7 +159,7 @@ model OrderItem {
   createdAt         DateTime     @default(now())
   organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   order             Order        @relation(fields: [orderId, organizationId], references: [id, organizationId], onDelete: Cascade)
-  product           Product?     @relation(fields: [productId, organizationId], references: [id, organizationId], onDelete: SetNull)
+  product           Product?     @relation(fields: [productId, organizationId], references: [id, organizationId], onDelete: Restrict)
 
   @@index([organizationId, orderId])
   @@index([organizationId, productId])
