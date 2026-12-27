@@ -2,7 +2,8 @@
 
 import {useMemo,useState} from "react";
 import {createOrder} from "@/app/actions/orders";
-import {formatMoney} from "@/lib/workspace-access";
+
+function formatMoney(amount:number,currency:string,locale:string) {return new Intl.NumberFormat(locale==="ru"?"ru-RU":"en-US",{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(amount/100);}
 
 type ProductOption={id:string;name:string;priceAmount:number;currency:string};
 type CustomerOption={id:string;name:string};
