@@ -1,0 +1,145 @@
+"use server";
+
+import {createHash, randomBytes} from "node:crypto";
+import {revalidatePath} from "next/cache";
+import {z} from "zod";
+import {MembershipRole} from "@prisma/client";
+import {prisma} from "@/lib/prisma";
+import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
+import {getCurrentSession} from "@/lib/tenant";
+import {writeAuditLog} from "@/lib/audit";
+
+const inviteSchema = z.object({
+  email: z.string().trim().email().max(254),
+  role: z.enum(["ADMIN", "MANAGER", "VIEWER"])
+});
+const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+export async function createInvitation(input: unknown, localeValue: string) {
+  const locale = localeValue === "ru" ? "ru" : "en";
+  const workspace = await getActiveWorkspace("ADMIN");
+  if (!workspace) return {ok: false as const, error: "FORBIDDEN"};
+  const parsed = inviteSchema.safeParse(input);
+  if (!parsed.success) return {ok: false as const, error: "INVALID_INPUT"};
+  if (parsed.data.role === "ADMIN" && workspace.membership.role !== "OWNER") {
+    return {ok: false as const, error: "ROLE_FORBIDDEN"};
+  }
+  const email = parsed.data.email.toLowerCase();
+  const existingUser = await prisma.user.findUnique({where: {email}, select: {id: true}});
+  if (existingUser) {
+    const member = await prisma.membership.findUnique({where: {organizationId_userId: {organizationId: workspace.organization.id, userId: existingUser.id}}});
+    if (member) return {ok: false as const, error: "ALREADY_MEMBER"};
+  }
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = hashToken(token);
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const pending = await prisma.invitation.findFirst({
+    where: {organizationId: workspace.organization.id, email, acceptedAt: null, expiresAt: {gt: new Date()}}
+  });
+  const invitation = pending
+    ? await prisma.invitation.update({where: {id: pending.id}, data: {role: parsed.data.role, tokenHash, expiresAt, invitedByUserId: workspace.session.user.id}})
+    : await prisma.invitation.create({data: {organizationId: workspace.organization.id, email, role: parsed.data.role, tokenHash, expiresAt, invitedByUserId: workspace.session.user.id}});
+  await writeAuditLog({
+    organizationId: workspace.organization.id,
+    actor: {id: workspace.session.user.id, name: workspace.session.user.name, email: workspace.session.user.email},
+    action: "INVITATION_CREATED",
+    entityType: "INVITATION",
+    entityId: invitation.id,
+    summary: `Invited ${email} as ${parsed.data.role}`,
+    metadata: {role: parsed.data.role}
+  });
+  revalidatePath(`/${locale}/team`);
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000";
+  return {ok: true as const, inviteUrl: `${baseUrl.replace(/\/$/, "")}/${locale}/invite/${token}`, expiresAt: expiresAt.toISOString()};
+}
+
+export async function updateMemberRole(formData: FormData) {
+  const locale = getLocaleValue(formData.get("locale"));
+  const workspace = await getActiveWorkspace("ADMIN");
+  if (!workspace) return;
+  const id = String(formData.get("membershipId") ?? "");
+  const roleValue = String(formData.get("role") ?? "");
+  if (!id || !["ADMIN", "MANAGER", "VIEWER"].includes(roleValue)) return;
+  const role = roleValue as MembershipRole;
+  if (role === "ADMIN" && workspace.membership.role !== "OWNER") return;
+  const target = await prisma.membership.findFirst({where: {id, organizationId: workspace.organization.id}, include: {user: true}});
+  if (!target || target.role === "OWNER" || target.id === workspace.membership.id) return;
+  if (workspace.membership.role !== "OWNER" && target.role === "ADMIN") return;
+  await prisma.membership.updateMany({where: {id, organizationId: workspace.organization.id}, data: {role}});
+  await writeAuditLog({
+    organizationId: workspace.organization.id,
+    actor: {id: workspace.session.user.id, name: workspace.session.user.name, email: workspace.session.user.email},
+    action: "MEMBER_ROLE_CHANGED", entityType: "MEMBERSHIP", entityId: id,
+    summary: `Changed ${target.user.email} role from ${target.role} to ${role}`,
+    metadata: {from: target.role, to: role}
+  });
+  revalidatePath(`/${locale}/team`);
+}
+
+export async function removeMember(formData: FormData) {
+  const locale = getLocaleValue(formData.get("locale"));
+  const workspace = await getActiveWorkspace("ADMIN");
+  if (!workspace) return;
+  const id = String(formData.get("membershipId") ?? "");
+  if (!id || id === workspace.membership.id) return;
+  const target = await prisma.membership.findFirst({where: {id, organizationId: workspace.organization.id}, include: {user: true}});
+  if (!target || target.role === "OWNER") return;
+  if (workspace.membership.role !== "OWNER" && target.role === "ADMIN") return;
+  await prisma.$transaction(async tx => {
+    await tx.auditLog.create({data: {
+      organizationId: workspace.organization.id, actorUserId: workspace.session.user.id,
+      actorName: workspace.session.user.name, actorEmail: workspace.session.user.email,
+      action: "MEMBER_REMOVED", entityType: "MEMBERSHIP", entityId: id,
+      summary: `Removed ${target.user.email} from workspace`
+    }});
+    await tx.membership.deleteMany({where: {id, organizationId: workspace.organization.id}});
+  });
+  revalidatePath(`/${locale}/team`);
+}
+
+export async function acceptInvitation(token: string) {
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return {ok: false as const, error: "INVALID"};
+  const session = await getCurrentSession();
+  if (!session) return {ok: false as const, error: "UNAUTHENTICATED"};
+  const tokenHash = hashToken(token);
+  const invitation = await prisma.invitation.findUnique({where: {tokenHash}, include: {organization: true}});
+  if (!invitation || invitation.acceptedAt || invitation.expiresAt <= new Date()) return {ok: false as const, error: "EXPIRED"};
+  if (invitation.email.toLowerCase() !== session.user.email.toLowerCase()) return {ok: false as const, error: "EMAIL_MISMATCH"};
+  const existing = await prisma.membership.findUnique({where: {organizationId_userId: {organizationId: invitation.organizationId, userId: session.user.id}}});
+  if (existing) return {ok: false as const, error: "ALREADY_MEMBER"};
+  try {
+    await prisma.$transaction(async tx => {
+      const claimed = await tx.invitation.updateMany({where: {id: invitation.id, acceptedAt: null, expiresAt: {gt: new Date()}}, data: {acceptedAt: new Date(), acceptedByUserId: session.user.id}});
+      if (claimed.count !== 1) throw new Error("INVITATION_USED");
+      await tx.membership.create({data: {organizationId: invitation.organizationId, userId: session.user.id, role: invitation.role}});
+      await tx.auditLog.create({data: {
+        organizationId: invitation.organizationId, actorUserId: session.user.id,
+        actorName: session.user.name, actorEmail: session.user.email,
+        action: "INVITATION_ACCEPTED", entityType: "MEMBERSHIP",
+        summary: `${session.user.email} joined as ${invitation.role}`
+      }});
+    });
+  } catch {
+    return {ok: false as const, error: "ALREADY_USED"};
+  }
+  revalidatePath(`/en/team`);
+  revalidatePath(`/ru/team`);
+  return {ok: true as const, organizationName: invitation.organization.name};
+}
+
+export async function revokeInvitation(formData: FormData) {
+  const locale = getLocaleValue(formData.get("locale"));
+  const workspace = await getActiveWorkspace("ADMIN");
+  if (!workspace) return;
+  const id = String(formData.get("invitationId") ?? "");
+  const invitation = await prisma.invitation.findFirst({where: {id, organizationId: workspace.organization.id, acceptedAt: null}});
+  if (!invitation) return;
+  await prisma.invitation.deleteMany({where: {id: invitation.id, organizationId: workspace.organization.id}});
+  await writeAuditLog({
+    organizationId: workspace.organization.id,
+    actor: {id: workspace.session.user.id, name: workspace.session.user.name, email: workspace.session.user.email},
+    action: "INVITATION_REVOKED", entityType: "INVITATION", entityId: id,
+    summary: `Revoked invitation for ${invitation.email}`
+  });
+  revalidatePath(`/${locale}/team`);
+}
