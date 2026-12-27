@@ -3,7 +3,7 @@ name: Provision database schema
 on:
   push:
     branches:
-      - feat/orderflow-auth-tenancy
+      - feat/orderflow-team-audit
   workflow_dispatch:
     inputs:
       confirm:
