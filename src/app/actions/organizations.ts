@@ -4,7 +4,8 @@ import {randomUUID} from "node:crypto";
 import {z} from "zod";
 import {auth} from "@/lib/auth";
 import {prisma} from "@/lib/prisma";
-import {headers} from "next/headers";
+import {cookies, headers} from "next/headers";
+import {ACTIVE_WORKSPACE_COOKIE} from "@/lib/workspace-context";
 
 const createOrganizationSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -52,6 +53,15 @@ export async function createOrganization(input: unknown) {
     });
 
     return created;
+  });
+
+  const cookieStore = await cookies();
+  cookieStore.set(ACTIVE_WORKSPACE_COOKIE, organization.id, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30
   });
 
   return {ok: true as const, organization: {id: organization.id, name: organization.name, slug: organization.slug}};

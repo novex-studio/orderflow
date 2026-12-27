@@ -1,8 +1,10 @@
 import {ReactNode} from "react";
-import {getTranslations} from "next-intl/server";
+import {getLocale, getTranslations} from "next-intl/server";
 import {LayoutDashboard, ShoppingBag, Package, Users, ChartNoAxesCombined, Settings, Search, Bell, LifeBuoy, Command} from "lucide-react";
 import {Link} from "@/i18n/navigation";
 import {LanguageSwitcher} from "./language-switcher";
+import {WorkspaceSwitcher} from "./workspace-switcher";
+import {getWorkspaceContext} from "@/lib/workspace-context";
 
 const items = [
   {key:"overview",href:"/",icon:LayoutDashboard},
@@ -13,7 +15,19 @@ const items = [
 ] as const;
 
 export async function AppShell({children}: {children: ReactNode}) {
-  const t = await getTranslations();
+  const [t, locale, workspaceContext] = await Promise.all([
+    getTranslations(),
+    getLocale(),
+    getWorkspaceContext()
+  ]);
+  const workspaceSwitcher = workspaceContext ? (
+    <WorkspaceSwitcher
+      locale={locale}
+      memberships={workspaceContext.memberships}
+      activeOrganizationId={workspaceContext.activeMembership?.organizationId ?? ""}
+    />
+  ) : null;
+
   return (
     <div className="min-h-screen bg-canvas text-white md:flex">
       <aside className="hidden w-[248px] shrink-0 border-r border-line bg-[#0d0d10] px-4 py-6 md:flex md:flex-col">
@@ -43,9 +57,12 @@ export async function AppShell({children}: {children: ReactNode}) {
           <div className="hidden items-center gap-2 text-xs text-zinc-500 md:flex"><Command size={14}/> <span>Workspace</span><span className="text-zinc-700">/</span><span className="text-zinc-300">Overview</span></div>
           <div className="flex items-center gap-2">
             <button className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs text-zinc-500 transition hover:text-white sm:flex"><Search size={14}/>{t("common.search")}<kbd className="ml-5 rounded border border-line px-1.5 py-0.5 text-[10px]">⌘ K</kbd></button>
+            {workspaceSwitcher}
             <button aria-label={t("common.notifications")} className="rounded-lg border border-line p-2 text-zinc-400 hover:text-white"><Bell size={16}/></button>
-            <Link href="/login" className="hidden rounded-lg border border-line px-3 py-2 text-xs text-zinc-300 transition hover:border-accent/50 hover:text-white sm:inline-flex">{t("common.signIn")}</Link>
-            <Link href="/register" className="hidden rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white transition hover:bg-accent/90 sm:inline-flex">{t("common.getStarted")}</Link>
+            {!workspaceContext?.session && <>
+              <Link href="/login" className="hidden rounded-lg border border-line px-3 py-2 text-xs text-zinc-300 transition hover:border-accent/50 hover:text-white sm:inline-flex">{t("common.signIn")}</Link>
+              <Link href="/register" className="hidden rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white transition hover:bg-accent/90 sm:inline-flex">{t("common.getStarted")}</Link>
+            </>}
             <LanguageSwitcher/>
           </div>
         </header>
