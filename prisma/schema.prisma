@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MANAGER
+  VIEWER
+}
+
+enum OrderStatus {
+  DRAFT
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id                String             @id @default(cuid())
+  email             String             @unique
+  name              String?
+  passwordHash      String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  memberships       Membership[]
+  orderEvents       OrderEvent[]
+  telegramIdentity  TelegramIdentity[]
+  notifications     Notification[]
+}
+
+model Organization {
+  id          String             @id @default(cuid())
+  name        String
+  slug        String             @unique
+  locale      String             @default("en")
+  currency    String             @default("USD")
+  timezone    String             @default("UTC")
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  memberships Membership[]
+  categories  Category[]
+  products    Product[]
+  customers   Customer[]
+  orders      Order[]
+  orderItems  OrderItem[]
+  orderEvents OrderEvent[]
+  telegramIdentities TelegramIdentity[]
+  notifications Notification[]
+}
+
+model Membership {
+  id             String         @id @default(cuid())
+  organizationId String
+  userId         String
+  role           MembershipRole @default(MANAGER)
+  createdAt      DateTime       @default(now())
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+}
+
+model Category {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  slug           String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  products       Product[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, slug])
+  @@index([organizationId, name])
+}
+
+model Product {
+  id             String       @id @default(cuid())
+  organizationId String
+  categoryId     String?
+  name           String
+  description    String?
+  sku            String?
+  priceAmount    Int
+  currency       String       @default("USD")
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category       Category?    @relation(fields: [categoryId, organizationId], references: [id, organizationId], onDelete: SetNull)
+  orderItems     OrderItem[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, sku])
+  @@index([organizationId, active])
+  @@index([organizationId, name])
+}
+
+model Customer {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  email          String?
+  phone          String?
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orders         Order[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, name])
+  @@index([organizationId, email])
+}
+
+model Order {
+  id             String       @id @default(cuid())
+  organizationId String
+  customerId     String?
+  orderNumber    String
+  status         OrderStatus  @default(DRAFT)
+  currency       String       @default("USD")
+  subtotalAmount Int          @default(0)
+  totalAmount    Int          @default(0)
+  note           String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer?    @relation(fields: [customerId, organizationId], references: [id, organizationId], onDelete: SetNull)
+  items          OrderItem[]
+  events         OrderEvent[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, orderNumber])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, customerId])
+}
+
+model OrderItem {
+  id                String       @id @default(cuid())
+  organizationId    String
+  orderId           String
+  productId         String?
+  nameSnapshot      String
+  skuSnapshot       String?
+  unitPriceAmount   Int
+  quantity          Int
+  lineTotalAmount   Int
+  createdAt         DateTime     @default(now())
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order             Order        @relation(fields: [orderId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  product           Product?     @relation(fields: [productId, organizationId], references: [id, organizationId], onDelete: SetNull)
+
+  @@index([organizationId, orderId])
+  @@index([organizationId, productId])
+}
+
+model OrderEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  orderId        String
+  actorUserId    String?
+  type           String
+  payload        Json?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order          Order        @relation(fields: [orderId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  actor          User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, orderId, createdAt])
+}
+
+model TelegramIdentity {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String?
+  telegramUserId String
+  chatId         String?
+  username       String?
+  linkedAt       DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, telegramUserId])
+  @@index([userId])
+}
+
+model Notification {
+  id                String       @id @default(cuid())
+  organizationId    String
+  recipientUserId   String?
+  type              String
+  title             String
+  body              String
+  readAt            DateTime?
+  createdAt         DateTime     @default(now())
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  recipient         User?        @relation(fields: [recipientUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, recipientUserId, readAt])
+}

@@ -1,0 +1,56 @@
+import {ReactNode} from "react";
+import {getTranslations} from "next-intl/server";
+import {LayoutDashboard, ShoppingBag, Package, Users, ChartNoAxesCombined, Settings, Search, Bell, LifeBuoy, Command} from "lucide-react";
+import {Link} from "@/i18n/navigation";
+import {LanguageSwitcher} from "./language-switcher";
+
+const items = [
+  {key:"overview",href:"/",icon:LayoutDashboard},
+  {key:"orders",href:"/orders",icon:ShoppingBag},
+  {key:"products",href:"/products",icon:Package},
+  {key:"customers",href:"/customers",icon:Users},
+  {key:"analytics",href:"/analytics",icon:ChartNoAxesCombined},
+];
+
+export async function AppShell({children}: {children: ReactNode}) {
+  const t = await getTranslations();
+  return (
+    <div className="min-h-screen bg-canvas text-white md:flex">
+      <aside className="hidden w-[248px] shrink-0 border-r border-line bg-[#0d0d10] px-4 py-6 md:flex md:flex-col">
+        <Link href="/" className="mb-10 flex items-center gap-3 px-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-sm font-black text-white shadow-glow">O</span>
+          <span><span className="block text-[15px] font-bold tracking-tight">orderflow</span><span className="block text-[10px] tracking-[.18em] text-zinc-500">BUSINESS OS</span></span>
+        </Link>
+        <div className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-zinc-600">{t("common.workspace")}</div>
+        <nav className="space-y-1">
+          {items.map(({key,href,icon:Icon}) => (
+            <Link key={key} href={href} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-zinc-400 transition hover:bg-white/[.045] hover:text-white">
+              <Icon size={17} strokeWidth={1.8}/><span>{t(`nav.${key}`)}</span>
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-8 border-t border-line pt-5">
+          <Link href="/settings" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-zinc-400 transition hover:bg-white/[.045] hover:text-white"><Settings size={17}/>{t("nav.settings")}</Link>
+        </div>
+        <div className="mt-auto rounded-2xl border border-line bg-white/[.025] p-4">
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-zinc-200"><LifeBuoy size={15}/> {t("common.help")}</div>
+          <p className="text-[11px] leading-5 text-zinc-500">Your operations, in one calm workspace.</p>
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1">
+        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-line bg-canvas/85 px-5 backdrop-blur-xl md:px-9">
+          <div className="flex items-center gap-3 md:hidden"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent font-bold">O</span><span className="font-semibold">orderflow</span></div>
+          <div className="hidden items-center gap-2 text-xs text-zinc-500 md:flex"><Command size={14}/> <span>Workspace</span><span className="text-zinc-700">/</span><span className="text-zinc-300">Overview</span></div>
+          <div className="flex items-center gap-2">
+            <button className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs text-zinc-500 transition hover:text-white sm:flex"><Search size={14}/>{t("common.search")}<kbd className="ml-5 rounded border border-line px-1.5 py-0.5 text-[10px]">⌘ K</kbd></button>
+            <button aria-label={t("common.notifications")} className="rounded-lg border border-line p-2 text-zinc-400 hover:text-white"><Bell size={16}/></button>
+            <LanguageSwitcher/>
+            <div className="ml-1 flex h-8 w-8 items-center justify-center rounded-full border border-accent/30 bg-accent/15 text-xs font-semibold text-violet-200">N</div>
+          </div>
+        </header>
+        <div className="border-b border-accent/15 bg-accent/[.055] px-5 py-2 text-center text-[10px] font-semibold tracking-[.12em] text-violet-200 md:px-9">{t("common.demo")} <span className="ml-2 font-normal tracking-normal text-zinc-500">— {t("dashboard.noLive")}</span></div>
+        <div className="mx-auto max-w-[1440px] px-5 py-8 md:px-9 md:py-10">{children}</div>
+      </main>
+    </div>
+  );
+}
