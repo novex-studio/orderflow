@@ -5,7 +5,9 @@
     "products": "Товары",
     "customers": "Клиенты",
     "analytics": "Аналитика",
-    "settings": "Настройки"
+    "settings": "Настройки",
+    "team": "Команда",
+    "activity": "Журнал действий"
   },
   "common": {
     "demo": "ДЕМО-ДАННЫЕ",
