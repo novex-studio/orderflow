@@ -2,6 +2,7 @@ import {getLocale,getTranslations} from "next-intl/server";
 import {ArrowDownToLine,ChartNoAxesCombined,Package,ShoppingBag,Users,Wallet} from "lucide-react";
 import {PageHeading} from "@/components/page-heading";
 import {Link} from "@/i18n/navigation";
+import NextLink from "next/link";
 import {prisma} from "@/lib/prisma";
 import {formatMoney,getActiveWorkspace} from "@/lib/workspace-access";
 
@@ -47,7 +48,7 @@ export default async function AnalyticsPage(){
   const percent=(value:number)=>totalStatus?Math.round(value/totalStatus*100):0;
   const signed=(value:number)=>`${value>0?"+":""}${value}%`;
   return <div>
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><PageHeading title={t("analytics.title")} subtitle={ru?"Последние 30 дней в сравнении с предыдущими 30 днями":"Last 30 days compared with the previous 30 days"}/><a href="/api/analytics/export" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-accent/50 hover:text-white"><ArrowDownToLine size={14}/>{ru?"Экспорт CSV":"Export CSV"}</a></div>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><PageHeading title={t("analytics.title")} subtitle={ru?"Последние 30 дней в сравнении с предыдущими 30 днями":"Last 30 days compared with the previous 30 days"}/><NextLink href="/api/analytics/export" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-accent/50 hover:text-white"><ArrowDownToLine size={14}/>{ru?"Экспорт CSV":"Export CSV"}</NextLink></div>
     <div className="mb-5 flex items-center justify-between"><span className="text-xs text-zinc-500">{workspace.organization.name}</span><span className="rounded-full border border-line px-3 py-1 text-[10px] text-zinc-500">{ru?"30 ДНЕЙ":"LAST 30 DAYS"}</span></div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{stats.map(({label,value,change:delta,icon:Icon})=><section key={label} className="surface rounded-2xl p-5"><div className="flex items-center justify-between"><span className="text-xs text-zinc-500">{label}</span><span className="rounded-lg bg-white/[.045] p-2 text-zinc-400"><Icon size={16}/></span></div><strong className="mt-4 block break-words text-2xl font-semibold tracking-tight">{value}</strong>{delta!==null&&<p className={`mt-2 text-[11px] ${delta>0?"text-emerald-400":delta<0?"text-red-300":"text-zinc-500"}`}>{signed(delta)} <span className="text-zinc-600">{ru?"к предыдущим 30 дням":"vs previous 30 days"}</span></p>}</section>)}</div>
     <div className="mt-5 grid gap-5 xl:grid-cols-2">
