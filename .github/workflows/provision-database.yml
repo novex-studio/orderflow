@@ -1,0 +1,46 @@
+name: Provision database schema
+
+on:
+  push:
+    branches:
+      - feat/orderflow-auth-tenancy
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type PUSH to apply prisma/schema.prisma to the Neon database"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  push-schema:
+    if: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[apply-db]')) || (github.event_name == 'workflow_dispatch' && inputs.confirm == 'PUSH') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: feat/orderflow-auth-tenancy
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+
+      - name: Apply database schema
+        run: npx prisma db push
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
