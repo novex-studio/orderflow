@@ -1,0 +1,90 @@
+"use server";
+
+import {revalidatePath} from "next/cache";
+import {redirect} from "next/navigation";
+import {z} from "zod";
+import {prisma} from "@/lib/prisma";
+import {getActiveWorkspace, getLocaleValue, parseMinorUnits} from "@/lib/workspace-access";
+
+const productSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(1000).optional(),
+  sku: z.string().trim().max(64).optional(),
+  active: z.boolean()
+});
+
+function back(locale: string, error?: string): never {
+  redirect(`/${locale}/products${error ? `?error=${error}` : ""}`);
+}
+
+export async function createProduct(formData: FormData) {
+  const locale = getLocaleValue(formData.get("locale"));
+  const workspace = await getActiveWorkspace("MANAGER");
+  if (!workspace) back(locale, "forbidden");
+
+  const parsed = productSchema.safeParse({
+    name: formData.get("name"),
+    description: formData.get("description") || undefined,
+    sku: formData.get("sku") || undefined,
+    active: formData.get("active") === "on"
+  });
+  const priceAmount = parseMinorUnits(formData.get("price"));
+  if (!parsed.success || priceAmount === null || priceAmount <= 0) back(locale, "invalid");
+
+  await prisma.product.create({
+    data: {
+      organizationId: workspace.organization.id,
+      name: parsed.data.name,
+      description: parsed.data.description || null,
+      sku: parsed.data.sku || null,
+      priceAmount,
+      currency: workspace.organization.currency,
+      active: parsed.data.active
+    }
+  });
+  revalidatePath(`/${locale}/products`);
+  back(locale);
+}
+
+export async function updateProduct(formData: FormData) {
+  const locale = getLocaleValue(formData.get("locale"));
+  const workspace = await getActiveWorkspace("MANAGER");
+  if (!workspace) back(locale, "forbidden");
+  const id = String(formData.get("id") ?? "");
+  const parsed = productSchema.safeParse({
+    name: formData.get("name"),
+    description: formData.get("description") || undefined,
+    sku: formData.get("sku") || undefined,
+    active: formData.get("active") === "on"
+  });
+  const priceAmount = parseMinorUnits(formData.get("price"));
+  if (!id || !parsed.success || priceAmount === null || priceAmount <= 0) back(locale, "invalid");
+
+  const result = await prisma.product.updateMany({
+    where: {id, organizationId: workspace.organization.id},
+    data: {
+      name: parsed.data.name,
+      description: parsed.data.description || null,
+      sku: parsed.data.sku || null,
+      priceAmount,
+      active: parsed.data.active
+    }
+  });
+  if (result.count !== 1) back(locale, "notfound");
+  revalidatePath(`/${locale}/products`);
+  back(locale);
+}
+
+export async function deleteProduct(formData: FormData) {
+  const locale = getLocaleValue(formData.get("locale"));
+  const workspace = await getActiveWorkspace("ADMIN");
+  if (!workspace) back(locale, "forbidden");
+  const id = String(formData.get("id") ?? "");
+  if (!id) back(locale, "invalid");
+  const result = await prisma.product.deleteMany({
+    where: {id, organizationId: workspace.organization.id}
+  });
+  if (result.count !== 1) back(locale, "notfound");
+  revalidatePath(`/${locale}/products`);
+  back(locale);
+}
