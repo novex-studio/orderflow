@@ -28,6 +28,8 @@ export async function createOrder(formData: FormData) {
   const parsed=orderSchema.safeParse({items:rawItems,customerId:formData.get("customerId")||undefined,note:formData.get("note")||undefined});
   if(!parsed.success) back(locale,"invalid");
   const organizationId=workspace.organization.id;
+  const idempotencyKey = String(formData.get("idempotencyKey") ?? "");
+  if (!z.string().uuid().safeParse(idempotencyKey).success) back(locale,"invalid");
   const productIds=parsed.data.items.map(item=>item.productId);
   if(new Set(productIds).size!==productIds.length) back(locale,"duplicate-item");
   const products=await prisma.product.findMany({where:{id:{in:productIds},organizationId,active:true}});
@@ -50,12 +52,21 @@ export async function createOrder(formData: FormData) {
   const totalAmount=items.reduce((sum,item)=>sum+item.lineTotalAmount,0);
   if(!Number.isSafeInteger(totalAmount)||totalAmount>MAX_MINOR_UNITS) back(locale,"invalid");
   const orderNumber=`ORD-${randomUUID().replaceAll("-", "").slice(0,16).toUpperCase()}`;
-  await prisma.$transaction(async tx=>{
+  const creationResult = await prisma.$transaction(async tx=>{
+    const lockKey = `order:${organizationId}:${workspace.session.user.id}:${idempotencyKey}`;
+    await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+    const previous = await tx.orderEvent.findFirst({
+      where: {organizationId, actorMembershipId: workspace.membership.id, type: "ORDER_CREATED", payload: {path: ["idempotencyKey"], equals: idempotencyKey}},
+      select: {order: {select: {orderNumber: true}}}
+    });
+    if (previous) return "duplicate" as const;
     const order=await tx.order.create({data:{organizationId,customerId,orderNumber,status:"PENDING",currency,subtotalAmount:totalAmount,totalAmount,note:parsed.data.note||null,items:{create:items}}});
-    await tx.orderEvent.create({data:{organizationId,orderId:order.id,actorMembershipId:workspace.membership.id,type:"ORDER_CREATED",payload:{orderNumber,itemCount:items.length} as Prisma.InputJsonValue}});
+    await tx.orderEvent.create({data:{organizationId,orderId:order.id,actorMembershipId:workspace.membership.id,type:"ORDER_CREATED",payload:{orderNumber,itemCount:items.length,idempotencyKey} as Prisma.InputJsonValue}});
     const recipients=await tx.membership.findMany({where:{organizationId,role:{in:["OWNER","ADMIN","MANAGER"]}},select:{id:true}});
     if(recipients.length) await tx.notification.createMany({data:recipients.map(recipient=>({organizationId,recipientMembershipId:recipient.id,type:"ORDER_CREATED",title:"New order",body:`${orderNumber} · ${items.length} item(s) · ${currency}`}))});
+    return "created" as const;
   });
+  if (creationResult === "duplicate") redirect(`/${locale}/orders?notice=duplicate`);
   revalidatePath(`/${locale}/orders`); revalidatePath(`/${locale}`); back(locale);
 }
 
