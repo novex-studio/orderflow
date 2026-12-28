@@ -6,6 +6,7 @@ import {Link} from "@/i18n/navigation";
 import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, formatMoney} from "@/lib/workspace-access";
 import {getWorkspaceContext} from "@/lib/workspace-context";
+import {startOfZonedMonth,dayOfMonthInZone} from "@/lib/date-range";
 
 export default async function DashboardPage() {
   const [t, locale, workspace, workspaceContext] = await Promise.all([getTranslations(), getLocale(), getActiveWorkspace("VIEWER"), getWorkspaceContext()]);
@@ -14,9 +15,7 @@ export default async function DashboardPage() {
   if (!workspace) return <div><PageHeading eyebrow={t("dashboard.eyebrow")} title={t("dashboard.title")} subtitle={t("dashboard.subtitle")}/><section className="surface rounded-2xl p-8 text-center"><h2 className="text-base font-semibold">{ru ? "Создайте рабочее пространство" : "Create your workspace"}</h2><p className="mt-2 text-sm text-zinc-500">{ru ? "После этого здесь появятся реальные показатели, товары и заказы вашей компании." : "Your real business metrics, products and orders will appear here."}</p><Link href="/workspaces/new" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white"><Plus size={15}/>{ru ? "Создать компанию" : "Create workspace"}</Link></section></div>;
 
   const organizationId = workspace.organization.id;
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0,0,0,0);
+  const monthStart = startOfZonedMonth(workspace.organization.timezone);
   const [totalOrders, completedOrders, customersCount, completedValue, recentOrders, completedItems] = await Promise.all([
     prisma.order.count({where:{organizationId,createdAt:{gte:monthStart}}}),
     prisma.order.count({where:{organizationId,status:"COMPLETED",completedAt:{gte:monthStart}}}),
@@ -32,7 +31,7 @@ export default async function DashboardPage() {
   const maxProductValue = Math.max(1,...topProducts.map(([,amount])=>amount));
   const weeklyTotals = [0,0,0,0];
   for (const item of completedItems) {
-    const week = Math.min(3,Math.floor(((item.order.completedAt?.getDate() ?? 1)-1)/7));
+    const week = Math.min(3,Math.floor(((item.order.completedAt ? dayOfMonthInZone(workspace.organization.timezone,item.order.completedAt) : 1)-1)/7));
     weeklyTotals[week] += item.lineTotalAmount;
   }
   const maxWeek = Math.max(1,...weeklyTotals);
