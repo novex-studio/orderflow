@@ -20,10 +20,10 @@ export default async function AnalyticsPage(){
   const [currentOrders,previousOrders,currentCompleted,previousCompleted,statusGroups,topProducts,newCustomers]=await Promise.all([
     prisma.order.count({where:{organizationId,createdAt:{gte:currentStart}}}),
     prisma.order.count({where:{organizationId,createdAt:{gte:previousStart,lt:currentStart}}}),
-    prisma.order.aggregate({where:{organizationId,status:"COMPLETED",createdAt:{gte:currentStart}},_sum:{totalAmount:true},_count:{_all:true}}),
-    prisma.order.aggregate({where:{organizationId,status:"COMPLETED",createdAt:{gte:previousStart,lt:currentStart}},_sum:{totalAmount:true},_count:{_all:true}}),
+    prisma.order.aggregate({where:{organizationId,status:"COMPLETED",completedAt:{gte:currentStart}},_sum:{totalAmount:true},_count:{_all:true}}),
+    prisma.order.aggregate({where:{organizationId,status:"COMPLETED",completedAt:{gte:previousStart,lt:currentStart}},_sum:{totalAmount:true},_count:{_all:true}}),
     prisma.order.groupBy({by:["status"],where:{organizationId,createdAt:{gte:currentStart}},_count:{_all:true}}),
-    prisma.orderItem.groupBy({by:["nameSnapshot"],where:{organizationId,order:{organizationId,status:"COMPLETED",createdAt:{gte:currentStart}}},_sum:{lineTotalAmount:true},_count:{_all:true},orderBy:{_sum:{lineTotalAmount:"desc"}},take:6}),
+    prisma.orderItem.groupBy({by:["nameSnapshot"],where:{organizationId,order:{organizationId,status:"COMPLETED",completedAt:{gte:currentStart}}},_sum:{lineTotalAmount:true},_count:{_all:true},orderBy:{_sum:{lineTotalAmount:"desc"}},take:6}),
     prisma.customer.count({where:{organizationId,createdAt:{gte:currentStart}}})
   ]);
   const currentValue=currentCompleted._sum.totalAmount??0;
