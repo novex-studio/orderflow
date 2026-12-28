@@ -2,8 +2,8 @@ export type TelegramBuySelection = {productNumber: number; quantity: number};
 
 export function parseTelegramBuyArguments(args: readonly string[]): TelegramBuySelection | null {
   if (args.length < 1 || args.length > 2) return null;
-  if (!/^\\d+$/.test(args[0])) return null;
-  if (args.length === 2 && !/^\\d+$/.test(args[1])) return null;
+  if (!/^\d+$/.test(args[0])) return null;
+  if (args.length === 2 && !/^\d+$/.test(args[1])) return null;
   const productNumber = Number(args[0]);
   const quantity = args.length === 2 ? Number(args[1]) : 1;
   if (!Number.isSafeInteger(productNumber) || productNumber < 1 || productNumber > 30) return null;
