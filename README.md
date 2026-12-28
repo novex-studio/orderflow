@@ -42,7 +42,9 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry).
 - Workspace invitations are sent through Resend when configured; a manual copyable link remains available if delivery is unavailable.
 - Workspace activity timeline combining order events and audit records for invitations, membership and catalog changes.
-- Shared Telegram webhook with organization-specific `shop_<slug>` links, tenant-scoped Telegram identity registration, and public active-catalog browsing.
+- Shared Telegram webhook with organization-specific `shop_<slug>` links, tenant-scoped Telegram identity registration, numbered active catalog browsing, and customer order placement with `/buy NUMBER [QTY]`.
+- Telegram-created orders use server-side product prices, tenant-scoped order records, order-event history and in-app notifications for workspace Owners, Admins and Managers.
+- Telegram webhook update IDs are stored uniquely on order events to prevent duplicate orders when Telegram retries a delivery; order confirmations are sent after the database transaction.
 
 ## Remaining work before production
 
@@ -52,7 +54,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Complete audit coverage for every sensitive business operation.
 - Automated unit tests cover role hierarchy, money parsing, invitation policies and CSV formula-injection handling. PostgreSQL integration tests verify tenant-scoped reads and composite foreign-key isolation for products, categories, customers, orders and order items in CI.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
-- Telegram order placement and outbound Telegram notifications.
+- Configure and test the Telegram ordering flow after applying the new nullable unique webhook update ID field to Neon; staff Telegram alerts require a staff identity linked to a workspace membership.
 
 - Full pagination, advanced filtering and broader accessibility checks.
 - Production monitoring, operational alerts and security review.
@@ -104,7 +106,7 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 2. Configure Upstash Redis in Vercel and verify shared auth rate limits across deployments.
 3. Expand automated tests to cover tenant isolation, authorization and database business logic.
 4. Expand database integration coverage to membership permissions, invitation races and destructive operations.
-5. Implement Telegram order placement and outbound notifications.
+5. Apply the additive Telegram idempotency field to Neon, then test Telegram catalog ordering and staff notification delivery.
 6. Establish reviewed Prisma migrations, backups, monitoring and operational runbooks.
 7. Complete audit coverage, pagination and accessibility review.
 
@@ -122,6 +124,6 @@ The repository includes a manually gated GitHub Actions workflow for applying th
 2. Generate a long random `TELEGRAM_WEBHOOK_SECRET` and set it in the same environment.
 3. Deploy the application, then configure Telegram's webhook URL as `https://YOUR_HOST/api/telegram/webhook`, passing the same secret as Telegram's `secret_token` parameter to `setWebhook`.
 4. A workspace entry link uses `https://t.me/YOUR_BOT_USERNAME?start=shop_WORKSPACE_SLUG`. The slug is resolved server-side; clients cannot choose an organization ID.
-5. Users can send `/catalog` to browse active products for the most recently opened workspace in that Telegram chat.
+5. Users can send `/catalog` to browse active products for the most recently opened workspace in that Telegram chat, then place an order with `/buy NUMBER [QTY]` (for example, `/buy 2 3`). The order is created as Pending using the current server-side catalog price; no payment is collected. Telegram retries are deduplicated using the Telegram update ID.
 
 Never expose either Telegram secret in browser code or commit it to the repository.
