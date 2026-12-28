@@ -7,12 +7,14 @@ export default async function ResetPasswordPage({
   searchParams
 }: {
   params: Promise<{locale: string}>;
-  searchParams: Promise<{token?: string; error?: string}>;
+  searchParams: Promise<{token?: string | string[]; error?: string | string[]}>;
 }) {
   const [{locale}, query] = await Promise.all([params, searchParams]);
   const ru = locale === "ru";
-  const token = query.token;
-  const invalidToken = query.error === "INVALID_TOKEN";
+  const tokenValue = Array.isArray(query.token) ? query.token[0] : query.token;
+  const token = tokenValue;
+  const errorValue = Array.isArray(query.error) ? query.error[0] : query.error;
+  const invalidToken = errorValue === "INVALID_TOKEN";
 
   return (
     <div className="mx-auto max-w-md pt-8">
