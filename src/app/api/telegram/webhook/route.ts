@@ -385,7 +385,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (normalized === "/help") {
-      await reply(chatId, "Commands:\n/catalog — browse the connected company's active catalog\n/buy PRODUCT_ID [QTY] — place an order\n/start — connect using a company link\n/link CODE — connect staff alerts from the Team page");
+      await reply(chatId, "Commands:\n/catalog [PAGE] — browse the connected company's active catalog\n/buy PRODUCT_ID [QTY] — place an order\n/start — connect using a company link\n/link CODE — connect staff alerts from the Team page");
       return NextResponse.json({ok: true});
     }
 
