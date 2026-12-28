@@ -116,7 +116,7 @@ The authenticated dashboard, catalog, orders, customers, team and analytics page
 
 ## Database provisioning
 
-The repository includes a manually gated GitHub Actions workflow for applying the Prisma schema to the configured Neon database. Keep database credentials in GitHub Actions secrets; never commit them. The workflow validates the schema and runs `prisma db push` without `--accept-data-loss`.
+The repository includes a manually gated GitHub Actions workflow for the additive Telegram webhook migration. It validates the Prisma schema and executes the reviewed SQL migration with `prisma db execute`; it does not drop columns, rewrite existing rows or use `--accept-data-loss`. Keep database credentials in GitHub Actions secrets; never commit them.
 
 ## Telegram database update
 
