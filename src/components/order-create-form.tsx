@@ -8,13 +8,13 @@ function formatMoney(amount:number,currency:string,locale:string) {return new In
 type ProductOption={id:string;name:string;priceAmount:number;currency:string};
 type CustomerOption={id:string;name:string};
 
-export function OrderCreateForm({locale,ru,products,customers}:{locale:string;ru:boolean;products:ProductOption[];customers:CustomerOption[]}) {
+export function OrderCreateForm({locale,ru,organizationId,products,customers}:{locale:string;ru:boolean;organizationId:string;products:ProductOption[];customers:CustomerOption[]}) {
   const [lines,setLines]=useState([{productId:products[0]?.id??"",quantity:1}]);
   const total=useMemo(()=>lines.reduce((sum,line)=>sum+(products.find(product=>product.id===line.productId)?.priceAmount??0)*line.quantity,0),[lines,products]);
   const currency=products[0]?.currency??"USD";
   function updateLine(index:number,patch:Partial<(typeof lines)[number]>) {setLines(current=>current.map((line,i)=>i===index?{...line,...patch}:line));}
   return <form action={createOrder} className="grid gap-3 md:grid-cols-2">
-    <input type="hidden" name="locale" value={locale}/><input type="hidden" name="items" value={JSON.stringify(lines)}/>
+    <input type="hidden" name="locale" value={locale}/><input type="hidden" name="organizationId" value={organizationId}/><input type="hidden" name="items" value={JSON.stringify(lines)}/>
     <div className="space-y-3 md:col-span-2">
       {lines.map((line,index)=><div key={index} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_auto]">
         <label className="text-xs text-zinc-400">{ru?"Товар":"Product"}<select value={line.productId} onChange={event=>updateLine(index,{productId:event.target.value})} required className="mt-1.5 w-full rounded-lg border border-line bg-[#0b0b0e] px-3 py-2.5 text-sm text-white">{products.map(product=><option key={product.id} value={product.id}>{product.name} · {formatMoney(product.priceAmount,product.currency,locale)}</option>)}</select></label>
