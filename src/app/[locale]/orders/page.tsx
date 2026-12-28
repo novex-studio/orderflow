@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import {getLocale,getTranslations} from "next-intl/server";
 import {ShoppingBag,Trash2,Plus} from "lucide-react";
 import {PageHeading} from "@/components/page-heading";
@@ -8,7 +9,7 @@ import {updateOrderStatus,deleteOrder} from "@/app/actions/orders";
 import {OrderCreateForm} from "@/components/order-create-form";
 import {canDeleteOrder,canTransitionOrderStatus} from "@/lib/order-workflow";
 
-type Props={searchParams:Promise<{error?:string;q?:string;status?:string}>};
+type Props={searchParams:Promise<{error?:string;notice?:string;q?:string;status?:string}>};
 const statusOptions=["DRAFT","PENDING","CONFIRMED","IN_PROGRESS","COMPLETED","CANCELLED"] as const;
 
 export default async function OrdersPage({searchParams}:Props) {
@@ -25,9 +26,10 @@ export default async function OrdersPage({searchParams}:Props) {
   const statusLabel=(value:string)=>({DRAFT:ru?"Черновик":"Draft",PENDING:ru?"Ожидает":"Pending",CONFIRMED:ru?"Подтверждён":"Confirmed",IN_PROGRESS:ru?"В работе":"In progress",COMPLETED:ru?"Завершён":"Completed",CANCELLED:ru?"Отменён":"Cancelled"}[value]??value);
   return <>
     <PageHeading title={t("orders.title")} subtitle={t("orders.subtitle")}/>
+    {query.notice==="duplicate"&&<p role="status" className="mb-5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-300">{ru?"Этот запрос уже обработан. Повторный заказ не создан.":"This submission was already processed. No duplicate order was created."}</p>}
     {query.error&&<p role="alert" className="mb-5 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300">{errors[query.error]??query.error}</p>}
     <div className="mb-6 flex items-center justify-between"><div><p className="text-sm font-medium">{workspace.organization.name}</p><p className="text-xs text-zinc-500">{orders.length} {ru?"заказов в выборке":"orders in this view"}</p></div><span className="rounded-full border border-line px-3 py-1 text-[10px] uppercase tracking-wider text-zinc-500">{workspace.membership.role}</span></div>
-    {canWrite&&<section className="surface mb-6 rounded-2xl p-5 md:p-6"><div className="mb-4 flex items-center gap-2"><Plus size={16} className="text-accent"/><h2 className="text-sm font-semibold">{ru?"Создать заказ":"Create order"}</h2></div>{products.length===0?<p className="text-sm text-zinc-500">{ru?"Сначала добавьте активные товары в каталог.":"Add active products to your catalog first."}</p>:<OrderCreateForm locale={locale} ru={ru} organizationId={workspace.organization.id} products={products} customers={customers}/>}</section>}
+    {canWrite&&<section className="surface mb-6 rounded-2xl p-5 md:p-6"><div className="mb-4 flex items-center gap-2"><Plus size={16} className="text-accent"/><h2 className="text-sm font-semibold">{ru?"Создать заказ":"Create order"}</h2></div>{products.length===0?<p className="text-sm text-zinc-500">{ru?"Сначала добавьте активные товары в каталог.":"Add active products to your catalog first."}</p>:<OrderCreateForm locale={locale} ru={ru} organizationId={workspace.organization.id} idempotencyKey={randomUUID()} products={products} customers={customers}/>}</section>}
     <section className="surface overflow-hidden rounded-2xl">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"><h2 className="text-sm font-semibold">{ru?"Все заказы":"All orders"}</h2><form method="get" className="flex flex-wrap gap-2"><input name="q" defaultValue={q} placeholder={ru?"Номер, клиент или товар":"Order, customer or product"} className="w-48 rounded-lg border border-line bg-[#0b0b0e] px-3 py-2 text-xs text-white"/><select name="status" defaultValue={statusFilter} className="rounded-lg border border-line bg-[#0b0b0e] px-2 py-2 text-xs text-white"><option value="">{ru?"Все статусы":"All statuses"}</option>{statusOptions.map(value=><option key={value} value={value}>{statusLabel(value)}</option>)}</select><button className="rounded-lg border border-line px-3 py-2 text-xs text-zinc-300">{ru?"Фильтр":"Filter"}</button></form></div>
       {orders.length===0?<div className="px-5 py-14 text-center"><ShoppingBag className="mx-auto mb-3 text-zinc-600" size={24}/><p className="text-sm text-zinc-400">{ru?"Заказы не найдены":"No matching orders"}</p></div>:<div className="divide-y divide-line">{orders.map(order=><div key={order.id} className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
