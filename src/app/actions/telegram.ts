@@ -2,10 +2,10 @@
 
 import {createHash, randomBytes} from "node:crypto";
 import {prisma} from "@/lib/prisma";
-import {getActiveWorkspace} from "@/lib/workspace-access";
+import {getWorkspaceForOrganization} from "@/lib/workspace-access";
 
-export async function createTelegramStaffLink() {
-  const workspace = await getActiveWorkspace("VIEWER");
+export async function createTelegramStaffLink(organizationId: string) {
+  const workspace = await getWorkspaceForOrganization(organizationId, "VIEWER");
   if (!workspace) return {ok: false as const, error: "UNAUTHENTICATED"};
   const token = randomBytes(24).toString("base64url");
   const tokenHash = createHash("sha256").update(token).digest("hex");
