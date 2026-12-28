@@ -192,7 +192,6 @@ export async function acceptInvitation(token: string) {
         where: {organizationId: invitation.organizationId, userId: invitation.invitedByUserId}
       });
       if (!inviter || !hasMinimumRole(inviter.role, "ADMIN") || !canInviteRole(inviter.role, invitation.role)) {
-        await tx.invitation.deleteMany({where: {id: invitation.id, tokenHash, acceptedAt: null}});
         throw new Error("INVITER_NO_LONGER_AUTHORIZED");
       }
       const claimed = await tx.invitation.updateMany({where: {id: invitation.id, tokenHash, acceptedAt: null, expiresAt: {gt: new Date()}}, data: {acceptedAt: new Date(), acceptedByUserId: session.user.id}});
