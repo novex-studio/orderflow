@@ -74,9 +74,11 @@ export async function updateOrderStatus(formData:FormData) {
       where: {id, organizationId: workspace.organization.id, status: current.status},
       data: {status}
     });
-    if (updated.count !== 1) return;
+    if (updated.count !== 1) return "conflict" as const;
     await tx.orderEvent.create({data:{organizationId:workspace.organization.id,orderId:id,actorMembershipId:workspace.membership.id,type:"ORDER_STATUS_CHANGED",payload:{from:current.status,to:status} as Prisma.InputJsonValue}});
+    return "updated" as const;
   });
+  if (result !== "updated") back(locale, result);
   revalidatePath(`/${locale}/orders`); revalidatePath(`/${locale}`); back(locale);
 }
 
@@ -89,11 +91,12 @@ export async function deleteOrder(formData:FormData) {
   const deleted = await prisma.$transaction(async tx => {
     const order = await tx.order.findFirst({
       where: {id, organizationId: workspace.organization.id},
-      select: {orderNumber: true, totalAmount: true, currency: true}
+      select: {orderNumber: true, totalAmount: true, currency: true, status: true}
     });
-    if (!order) return false;
+    if (!order) return "notfound" as const;
+    if (order.status !== "DRAFT" && order.status !== "CANCELLED") return "protected" as const;
     const result = await tx.order.deleteMany({where: {id, organizationId: workspace.organization.id}});
-    if (result.count !== 1) return false;
+    if (result.count !== 1) return "conflict" as const;
     await tx.auditLog.create({data: {
       organizationId: workspace.organization.id,
       actorUserId: workspace.session.user.id,
@@ -105,8 +108,8 @@ export async function deleteOrder(formData:FormData) {
       summary: `Deleted order ${order.orderNumber}`,
       metadata: {orderNumber: order.orderNumber, totalAmount: order.totalAmount, currency: order.currency}
     }});
-    return true;
+    return "deleted" as const;
   });
-  if (!deleted) back(locale, "notfound");
+  if (deleted !== "deleted") back(locale, deleted);
   revalidatePath(`/${locale}/orders`); revalidatePath(`/${locale}`); back(locale);
 }
