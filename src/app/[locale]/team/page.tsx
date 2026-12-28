@@ -2,6 +2,7 @@ import {getLocale} from "next-intl/server";
 import {PageHeading} from "@/components/page-heading";
 import {TeamManager} from "@/components/team-manager";
 import {getActiveWorkspace} from "@/lib/workspace-access";
+import {isEmailConfigured} from "@/lib/email";
 import {prisma} from "@/lib/prisma";
 import {Link} from "@/i18n/navigation";
 
@@ -14,5 +15,5 @@ export default async function TeamPage() {
     prisma.invitation.findMany({where:{organizationId:workspace.organization.id,acceptedAt:null,expiresAt:{gt:new Date()}},orderBy:{createdAt:"desc"}})
   ]);
   const canManage=workspace.membership.role==="OWNER"||workspace.membership.role==="ADMIN";
-  return <><PageHeading title={ru?"Команда":"Team"} subtitle={ru?"Управление сотрудниками и правами доступа":"Manage workspace members and access roles"}/><div className="mb-5 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs leading-5 text-amber-100/80">{ru?"Важно: подтверждение электронной почты пока не настроено. Приглашённые пользователи не смогут вступить в компанию, пока проверка почты не будет подключена.":"Important: email verification is not configured yet. Invited users cannot join a workspace until email verification is enabled."}</div><TeamManager locale={locale} members={members} invitations={invitations} canManage={canManage} isOwner={workspace.membership.role==="OWNER"}/></>;
+  return <><PageHeading title={ru?"Команда":"Team"} subtitle={ru?"Управление сотрудниками и правами доступа":"Manage workspace members and access roles"}/>{!isEmailConfigured()&&<div className="mb-5 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs leading-5 text-amber-100/80">{ru?"Почтовый сервис не настроен. Подтверждение адресов и автоматическая отправка приглашений пока отключены.":"Email delivery is not configured. Email verification and automatic invitation delivery are currently disabled."}</div>}<TeamManager locale={locale} members={members} invitations={invitations} canManage={canManage} isOwner={workspace.membership.role==="OWNER"}/></>;
 }
