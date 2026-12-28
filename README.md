@@ -55,7 +55,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Full pagination, advanced filtering and broader accessibility checks.
 - Production monitoring, operational alerts and security review.
 
-The current app is a working development/preview build, not a production-hardened service. Telegram secrets and invitation email delivery have not been configured. No payment processing is implemented; completed order value must not be described as paid revenue.
+The current app is a working development/preview build, not a production-hardened service. Resend and Telegram credentials have not been configured in the deployment environment. No payment processing is implemented; completed order value must not be described as paid revenue.
 
 ## Stack
 
@@ -74,10 +74,10 @@ The current app is a working development/preview build, not a production-hardene
 3. Copy `.env.example` to `.env`.
 4. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`.
 5. Optionally set `RESEND_API_KEY` and a verified `EMAIL_FROM` sender to enable email verification and invitation delivery.
-5. Generate the Prisma client: `npm run db:generate`.
-6. Apply the schema to a development database: `npx prisma db push`.
-7. Start the app: `npm run dev`.
-8. Open [http://localhost:3000](http://localhost:3000).
+6. Generate the Prisma client: `npm run db:generate`.
+7. Apply the schema to a development database: `npx prisma db push`.
+8. Start the app: `npm run dev`.
+9. Open [http://localhost:3000](http://localhost:3000).
 
 For production, use reviewed Prisma migrations rather than relying on `db push`. Never commit `.env` or real credentials.
 
@@ -95,7 +95,7 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 ## Roadmap
 
 1. Expand automated tests to cover tenant isolation, authorization and database business logic.
-2. Add email verification, password reset and invitation email delivery.
+2. Configure the Resend sender and add password reset.
 3. Add abuse protection, rate limits and production security hardening.
 4. Implement Telegram order placement and outbound notifications.
 5. Establish reviewed Prisma migrations, backups, monitoring and operational runbooks.
