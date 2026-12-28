@@ -5,7 +5,7 @@ import {redirect} from "next/navigation";
 import {z} from "zod";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
-import {getActiveWorkspace,getLocaleValue,parseMinorUnits} from "@/lib/workspace-access";
+import {getWorkspaceForOrganization,getLocaleValue,parseMinorUnits} from "@/lib/workspace-access";
 import {writeAuditLog} from "@/lib/audit";
 
 const productSchema=z.object({
@@ -19,7 +19,7 @@ function back(locale:string,error?:string):never {redirect(`/${locale}/products$
 
 export async function createProduct(formData:FormData) {
   const locale=getLocaleValue(formData.get("locale"));
-  const workspace=await getActiveWorkspace("MANAGER");
+  const workspace=await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "MANAGER");
   if(!workspace) back(locale,"forbidden");
   const parsed=productSchema.safeParse({name:formData.get("name"),description:formData.get("description")||undefined,sku:formData.get("sku")||undefined,categoryId:formData.get("categoryId")||undefined,active:formData.get("active")==="on"});
   const priceAmount=parseMinorUnits(formData.get("price"));
@@ -37,7 +37,7 @@ export async function createProduct(formData:FormData) {
 
 export async function updateProduct(formData:FormData) {
   const locale=getLocaleValue(formData.get("locale"));
-  const workspace=await getActiveWorkspace("MANAGER");
+  const workspace=await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "MANAGER");
   if(!workspace) back(locale,"forbidden");
   const id=String(formData.get("id")??"");
   const parsed=productSchema.safeParse({name:formData.get("name"),description:formData.get("description")||undefined,sku:formData.get("sku")||undefined,categoryId:formData.get("categoryId")||undefined,active:formData.get("active")==="on"});
@@ -58,7 +58,7 @@ export async function updateProduct(formData:FormData) {
 
 export async function deleteProduct(formData:FormData) {
   const locale=getLocaleValue(formData.get("locale"));
-  const workspace=await getActiveWorkspace("ADMIN");
+  const workspace=await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "ADMIN");
   if(!workspace) back(locale,"forbidden");
   const id=String(formData.get("id")??"");
   if(!id) back(locale,"invalid");
