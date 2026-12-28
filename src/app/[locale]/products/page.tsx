@@ -7,14 +7,20 @@ import {getActiveWorkspace,formatMoney} from "@/lib/workspace-access";
 import {createProduct,updateProduct,deleteProduct} from "@/app/actions/products";
 import {createCategory,deleteCategory} from "@/app/actions/categories";
 
-type Props={searchParams:Promise<{error?:string;q?:string;category?:string}>};
+type Props={searchParams:Promise<{error?:string;q?:string;category?:string;page?:string}>};
+
+function buildProductsPageUrl(q:string,category:string,page:number){const params=new URLSearchParams();if(q)params.set("q",q);if(category)params.set("category",category);params.set("page",String(page));return `?${params.toString()}`;}
 
 export default async function ProductsPage({searchParams}:Props) {
   const [t,locale,workspace,query]=await Promise.all([getTranslations(),getLocale(),getActiveWorkspace("VIEWER"),searchParams]);
-  const ru=locale==="ru",q=query.q?.trim()??"",categoryFilter=query.category??"";
+  const ru=locale==="ru",q=query.q?.trim()??"",categoryFilter=query.category??"",requestedPage=Math.max(1,Math.min(10000,Number.parseInt(query.page??"1",10)||1));
   if(!workspace) return <><PageHeading title={t("products.title")} subtitle={t("products.subtitle")}/><div className="surface rounded-2xl p-8 text-center"><h2 className="font-semibold">{ru?"Сначала создайте компанию":"Create a workspace first"}</h2><p className="mt-2 text-sm text-zinc-500">{ru?"Товары будут храниться отдельно для каждой компании.":"Products are isolated for each company."}</p><Link href="/workspaces/new" className="mt-5 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold">{ru?"Создать компанию":"Create workspace"}</Link></div></>;
+  const productWhere={organizationId:workspace.organization.id,...(categoryFilter?{categoryId:categoryFilter}:{}),...(q?{OR:[{name:{contains:q,mode:"insensitive"}},{sku:{contains:q,mode:"insensitive"}},{description:{contains:q,mode:"insensitive"}}]}:{})};
+  const totalProducts=await prisma.product.count({where:productWhere});
+  const totalPages=Math.max(1,Math.ceil(totalProducts/50));
+  const page=Math.min(requestedPage,totalPages);
   const [products,categories]=await Promise.all([
-    prisma.product.findMany({where:{organizationId:workspace.organization.id,...(categoryFilter?{categoryId:categoryFilter}:{}),...(q?{OR:[{name:{contains:q,mode:"insensitive"}},{sku:{contains:q,mode:"insensitive"}},{description:{contains:q,mode:"insensitive"}}]}:{})},include:{category:true},orderBy:{createdAt:"desc"},take:100}),
+    prisma.product.findMany({where:productWhere,include:{category:true},orderBy:{createdAt:"desc"},skip:(page-1)*50,take:50}),
     prisma.category.findMany({where:{organizationId:workspace.organization.id},orderBy:{name:"asc"}})
   ]);
   const canWrite=["OWNER","ADMIN","MANAGER"].includes(workspace.membership.role),canDelete=["OWNER","ADMIN"].includes(workspace.membership.role);
@@ -22,7 +28,7 @@ export default async function ProductsPage({searchParams}:Props) {
   return <>
     <PageHeading title={t("products.title")} subtitle={t("products.subtitle")}/>
     {query.error&&<p role="alert" className="mb-5 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300">{errors[query.error]??query.error}</p>}
-    <div className="mb-6 flex items-center justify-between gap-3"><div><p className="text-sm font-medium">{workspace.organization.name}</p><p className="text-xs text-zinc-500">{products.length} {ru?"товаров":"products"} · {categories.length} {ru?"категорий":"categories"}</p></div><span className="rounded-full border border-line px-3 py-1 text-[10px] uppercase tracking-wider text-zinc-500">{workspace.membership.role}</span></div>
+    <div className="mb-6 flex items-center justify-between gap-3"><div><p className="text-sm font-medium">{workspace.organization.name}</p><p className="text-xs text-zinc-500">{totalProducts} {ru?"товаров":"products"} · {categories.length} {ru?"категорий":"categories"}</p></div><span className="rounded-full border border-line px-3 py-1 text-[10px] uppercase tracking-wider text-zinc-500">{workspace.membership.role}</span></div>
     {canWrite&&<section className="surface mb-6 rounded-2xl p-5 md:p-6"><div className="mb-4 flex items-center gap-2"><Plus size={16} className="text-accent"/><h2 className="text-sm font-semibold">{ru?"Добавить товар":"Add product"}</h2></div>
       <form action={createProduct} className="grid gap-3 md:grid-cols-2">
         <input type="hidden" name="locale" value={locale}/><input type="hidden" name="organizationId" value={workspace.organization.id}/>
@@ -43,6 +49,7 @@ export default async function ProductsPage({searchParams}:Props) {
         {canWrite?<form action={updateProduct} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5"><input type="hidden" name="locale" value={locale}/><input type="hidden" name="organizationId" value={workspace.organization.id}/><input type="hidden" name="id" value={product.id}/><input aria-label={ru?"Название":"Name"} name="name" required defaultValue={product.name} className="min-w-0 rounded-lg border border-line bg-[#0b0b0e] px-2.5 py-2 text-xs text-white"/><input aria-label="SKU" name="sku" defaultValue={product.sku??""} placeholder="SKU" className="min-w-0 rounded-lg border border-line bg-[#0b0b0e] px-2.5 py-2 text-xs text-white"/><input aria-label={ru?"Цена":"Price"} name="price" required inputMode="decimal" defaultValue={(product.priceAmount/100).toFixed(2)} className="min-w-0 rounded-lg border border-line bg-[#0b0b0e] px-2.5 py-2 text-xs text-white"/><select aria-label={ru?"Категория":"Category"} name="categoryId" defaultValue={product.categoryId??""} className="min-w-0 rounded-lg border border-line bg-[#0b0b0e] px-2.5 py-2 text-xs text-white"><option value="">{ru?"Без категории":"Uncategorized"}</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-[11px] text-zinc-400"><input type="checkbox" name="active" defaultChecked={product.active} className="accent-violet-500"/>{ru?"Активен":"Active"}</label><button className="ml-auto rounded-lg border border-line px-3 py-2 text-[11px] text-zinc-300">{ru?"Сохранить":"Save"}</button></div><input name="description" defaultValue={product.description??""} maxLength={1000} placeholder={ru?"Описание":"Description"} className="sm:col-span-2 lg:col-span-5 min-w-0 rounded-lg border border-line bg-[#0b0b0e] px-2.5 py-2 text-xs text-zinc-400"/></form>:<div><p className="text-sm font-medium">{product.name}</p><p className="mt-1 text-xs text-zinc-500">{product.sku??"—"} · {product.category?.name??(ru?"Без категории":"Uncategorized")} · {product.active?(ru?"Активен":"Active"):(ru?"Неактивен":"Inactive")}</p></div>}
         <div className="flex items-center justify-between gap-3 md:justify-end"><span className="text-sm font-semibold tabular-nums">{formatMoney(product.priceAmount,product.currency,locale)}</span>{canDelete&&<form action={deleteProduct}><input type="hidden" name="locale" value={locale}/><input type="hidden" name="organizationId" value={workspace.organization.id}/><input type="hidden" name="id" value={product.id}/><button aria-label={ru?"Удалить товар":"Delete product"} className="rounded-lg border border-line p-2 text-zinc-500 hover:border-red-500/40 hover:text-red-300"><Trash2 size={14}/></button></form>}</div>
       </div>)}</div>}
+      <div className="flex items-center justify-between border-t border-line px-5 py-4 text-xs text-zinc-400"><span>{ru?`Страница ${page} из ${totalPages}`:`Page ${page} of ${totalPages}`}</span><div className="flex gap-2">{page>1&&<a href={buildProductsPageUrl(q,categoryFilter,page-1)} className="rounded-lg border border-line px-3 py-2 hover:text-white">{ru?"Назад":"Previous"}</a>}{page<totalPages&&<a href={buildProductsPageUrl(q,categoryFilter,page+1)} className="rounded-lg border border-line px-3 py-2 hover:text-white">{ru?"Далее":"Next"}</a>}</div></div>
     </section>
   </>;
 }
