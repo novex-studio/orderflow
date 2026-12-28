@@ -1,3 +1,4 @@
+import {after} from "next/server";
 import {betterAuth} from "better-auth";
 import {prismaAdapter} from "better-auth/adapters/prisma";
 import {nextCookies} from "better-auth/next-js";
@@ -16,7 +17,35 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 10,
     maxPasswordLength: 128,
-    requireEmailVerification: emailConfigured
+    requireEmailVerification: emailConfigured,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    ...(emailConfigured ? {
+      sendResetPassword: async ({user, url}: {user: {email: string}; url: string}) => {
+        after(async () => {
+          try {
+            await sendEmail({
+              to: user.email,
+              subject: "Reset your OrderFlow password",
+              text: `We received a request to reset your OrderFlow password. Open this one-time link within one hour:\n\n${url}\n\nIf you did not request this, you can ignore this email.`
+            });
+          } catch {
+            // Do not expose provider details or account existence through the auth response.
+          }
+        });
+      }
+    } : {})
+  },
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": {window: 60, max: 5},
+      "/sign-up/email": {window: 3600, max: 5},
+      "/request-password-reset": {window: 3600, max: 3},
+      "/reset-password": {window: 3600, max: 5}
+    }
   },
   emailVerification: {
     sendVerificationEmail: async ({user, url}) => {
