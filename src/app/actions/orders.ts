@@ -8,6 +8,7 @@ import {OrderStatus, Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getWorkspaceForOrganization, getLocaleValue} from "@/lib/workspace-access";
 import {canTransitionOrderStatus} from "@/lib/order-workflow";
+import {MAX_MINOR_UNITS} from "@/lib/money";
 
 const orderSchema = z.object({
   items: z.array(z.object({productId:z.string().min(1),quantity:z.coerce.number().int().min(1).max(10000)})).min(1).max(30),
@@ -43,11 +44,11 @@ export async function createOrder(formData: FormData) {
   const items=parsed.data.items.map(item=>{
     const product=productById.get(item.productId)!;
     const lineTotalAmount=product.priceAmount*item.quantity;
-    if(!Number.isSafeInteger(lineTotalAmount)) back(locale,"invalid");
+    if(!Number.isSafeInteger(lineTotalAmount)||lineTotalAmount>MAX_MINOR_UNITS) back(locale,"invalid");
     return {productId:product.id,nameSnapshot:product.name,skuSnapshot:product.sku,unitPriceAmount:product.priceAmount,quantity:item.quantity,lineTotalAmount};
   });
   const totalAmount=items.reduce((sum,item)=>sum+item.lineTotalAmount,0);
-  if(!Number.isSafeInteger(totalAmount)) back(locale,"invalid");
+  if(!Number.isSafeInteger(totalAmount)||totalAmount>MAX_MINOR_UNITS) back(locale,"invalid");
   const orderNumber=`ORD-${randomUUID().slice(0,8).toUpperCase()}`;
   await prisma.$transaction(async tx=>{
     const order=await tx.order.create({data:{organizationId,customerId,orderNumber,status:"PENDING",currency,subtotalAmount:totalAmount,totalAmount,note:parsed.data.note||null,items:{create:items}}});
