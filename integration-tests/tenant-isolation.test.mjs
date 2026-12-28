@@ -46,6 +46,19 @@ test("PostgreSQL enforces tenant boundaries on composite relations", async () =>
       data: {organizationId: orgA.id, orderNumber: `ORD-A-${suffix}`}
     });
 
+    const completionTime = new Date("2026-06-15T12:30:00.000Z");
+    const completedOrder = await prisma.order.create({
+      data: {
+        organizationId: orgA.id,
+        orderNumber: `ORD-COMPLETED-${suffix}`,
+        status: "COMPLETED",
+        completedAt: completionTime
+      },
+      select: {completedAt: true, status: true}
+    });
+    assert.equal(completedOrder.status, "COMPLETED");
+    assert.equal(completedOrder.completedAt?.toISOString(), completionTime.toISOString());
+
     const visibleProducts = await prisma.product.findMany({
       where: {organizationId: orgA.id},
       select: {id: true}
