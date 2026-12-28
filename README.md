@@ -50,16 +50,16 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 
 - Configure a verified Resend sender and add `RESEND_API_KEY` plus `EMAIL_FROM` to Vercel environments; email verification and invitation delivery are implemented but remain disabled until configured.
 - Configure an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` plus `UPSTASH_REDIS_REST_TOKEN` in Vercel. Until both are present, Better Auth falls back to process-local in-memory rate-limit counters; do not treat that fallback as production-grade across serverless instances.
-- Password reset email and one-hour single-use reset links through Resend; active sessions are revoked after a successful reset.
+- Password reset email and one-hour single-use reset links through Resend; active sessions are revoked after a successful reset when email delivery is configured.
 - Complete audit coverage for every sensitive business operation.
-- Automated unit tests cover role hierarchy, money parsing, invitation policies and CSV formula-injection handling. PostgreSQL integration tests verify tenant-scoped reads and composite foreign-key isolation for products, categories, customers, orders and order items in CI.
+- Automated unit tests cover role hierarchy, money parsing, invitation policies, CSV formula-injection handling and Telegram order command validation. PostgreSQL integration tests verify tenant-scoped reads and composite foreign-key isolation for products, categories, customers, orders and order items in CI.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
 - Configure and test the Telegram ordering flow after applying the new nullable unique webhook update ID field to Neon; staff Telegram alerts require a staff identity linked to a workspace membership.
 
 - Full pagination, advanced filtering and broader accessibility checks.
 - Production monitoring, operational alerts and security review.
 
-The current app is a working development/preview build, not a production-hardened service. Resend, Upstash Redis and Telegram credentials have not been configured in the deployment environment. No payment processing is implemented; completed order value must not be described as paid revenue.
+The current app is a working development/preview build, not a production-hardened service. Resend and Upstash Redis are not yet configured for production. The shared Telegram bot and webhook are configured on Preview; production environment configuration still needs verification. No payment processing is implemented; completed order value must not be described as paid revenue.
 
 ## Stack
 
@@ -112,7 +112,7 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 
 ## Portfolio note
 
-The authenticated dashboard, catalog, orders, customers, team and analytics pages use workspace-scoped database records. Users without an active workspace see an onboarding prompt. Telegram catalog browsing is implemented; Telegram order placement, payment processing and production hardening remain unfinished.
+The authenticated dashboard, catalog, orders, customers, team and analytics pages use workspace-scoped database records. Users without an active workspace see an onboarding prompt. Telegram catalog browsing and the new customer order command are implemented in code; the latest order flow still requires the additive Neon schema update and Preview deployment. Payment processing is not implemented.
 
 ## Database provisioning
 
