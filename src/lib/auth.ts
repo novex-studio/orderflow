@@ -47,7 +47,8 @@ export const auth = betterAuth({
       "/sign-in/email": {window: 60, max: 5},
       "/sign-up/email": {window: 3600, max: 5},
       "/request-password-reset": {window: 3600, max: 3},
-      "/reset-password": {window: 3600, max: 5}
+      "/reset-password": {window: 3600, max: 5},
+      "/send-verification-email": {window: 3600, max: 3}
     }
   },
   emailVerification: {
