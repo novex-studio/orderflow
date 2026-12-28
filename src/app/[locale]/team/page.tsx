@@ -11,10 +11,12 @@ export default async function TeamPage() {
   const [locale,workspace]=await Promise.all([getLocale(),getActiveWorkspace("VIEWER")]);
   const ru=locale==="ru";
   if(!workspace)return <><PageHeading title={ru?"Команда":"Team"} subtitle={ru?"Участники и доступ к компании":"Workspace members and access"}/><div className="surface rounded-2xl p-8 text-center text-sm text-zinc-400">{ru?"Войдите и выберите компанию.":"Sign in and select a workspace."} <Link href="/login" className="text-violet-300">{ru?"Войти":"Sign in"}</Link></div></>;
-  const [members,invitations]=await Promise.all([
-    prisma.membership.findMany({where:{organizationId:workspace.organization.id},include:{user:{select:{name:true,email:true}}},orderBy:{createdAt:"asc"}}),
-    prisma.invitation.findMany({where:{organizationId:workspace.organization.id,acceptedAt:null,expiresAt:{gt:new Date()}},orderBy:{createdAt:"desc"}})
-  ]);
   const canManage=workspace.membership.role==="OWNER"||workspace.membership.role==="ADMIN";
+  const [members,invitations]=await Promise.all([
+    prisma.membership.findMany({where:{organizationId:workspace.organization.id},select:{id:true,role:true,createdAt:true,user:{select:{name:true,email:true}}},orderBy:{createdAt:"asc"}}),
+    canManage
+      ? prisma.invitation.findMany({where:{organizationId:workspace.organization.id,acceptedAt:null,expiresAt:{gt:new Date()}},select:{id:true,email:true,role:true,expiresAt:true},orderBy:{createdAt:"desc"}})
+      : Promise.resolve([])
+  ]);
   return <><PageHeading title={ru?"Команда":"Team"} subtitle={ru?"Управление сотрудниками и правами доступа":"Manage workspace members and access roles"}/>{!isEmailConfigured()&&<div className="mb-5 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs leading-5 text-amber-100/80">{ru?"Почтовый сервис не настроен. Подтверждение адресов и автоматическая отправка приглашений пока отключены.":"Email delivery is not configured. Email verification and automatic invitation delivery are currently disabled."}</div>}<TelegramStaffLink locale={locale} organizationId={workspace.organization.id}/><TeamManager locale={locale} organizationId={workspace.organization.id} members={members} invitations={invitations} canManage={canManage} isOwner={workspace.membership.role==="OWNER"}/></>;
 }
