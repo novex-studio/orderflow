@@ -7,6 +7,7 @@ import {z} from "zod";
 import {OrderStatus, Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
+import {canTransitionOrderStatus} from "@/lib/order-workflow";
 
 const orderSchema = z.object({
   items: z.array(z.object({productId:z.string().min(1),quantity:z.coerce.number().int().min(1).max(10000)})).min(1).max(30),
@@ -67,6 +68,7 @@ export async function updateOrderStatus(formData:FormData) {
   await prisma.$transaction(async tx=>{
     const current=await tx.order.findFirst({where:{id,organizationId:workspace.organization.id},select:{status:true}});
     if(!current) return;
+    if (!canTransitionOrderStatus(current.status, status)) return;
     const updated = await tx.order.updateMany({
       where: {id, organizationId: workspace.organization.id, status: current.status},
       data: {status}
