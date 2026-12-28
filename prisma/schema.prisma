@@ -146,6 +146,7 @@ model Order {
   note           String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+  completedAt    DateTime?
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   customer       Customer?    @relation(fields: [customerId, organizationId], references: [id, organizationId], onDelete: Restrict)
   items          OrderItem[]
@@ -154,6 +155,7 @@ model Order {
   @@unique([id, organizationId])
   @@unique([organizationId, orderNumber])
   @@index([organizationId, status, createdAt])
+  @@index([organizationId, status, completedAt])
   @@index([organizationId, customerId])
 }
 
