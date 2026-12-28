@@ -68,9 +68,13 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24,
     ...(authSecondaryStorage ? {storeSessionInDatabase: true} : {})
   },
-  trustedOrigins: process.env.BETTER_AUTH_TRUSTED_ORIGINS
-    ? process.env.BETTER_AUTH_TRUSTED_ORIGINS.split(",").map((origin) => origin.trim())
-    : [],
+  trustedOrigins: [
+    ...(process.env.BETTER_AUTH_TRUSTED_ORIGINS
+      ? process.env.BETTER_AUTH_TRUSTED_ORIGINS.split(",").map((origin) => origin.trim()).filter(Boolean)
+      : []),
+    // Scope preview trust to this project's Vercel deployment hostnames only.
+    "https://orderflow-*-oxide1eureka.vercel.app",
+  ],
   plugins: [nextCookies()]
 });
 
