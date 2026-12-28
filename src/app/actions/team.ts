@@ -6,7 +6,7 @@ import {cookies} from "next/headers";
 import {z} from "zod";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
-import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
+import {getWorkspaceForOrganization, getLocaleValue} from "@/lib/workspace-access";
 import {getCurrentSession} from "@/lib/tenant";
 import {isEmailConfigured, sendEmail} from "@/lib/email";
 import {isValidInvitationToken} from "@/lib/invitation-token";
@@ -21,9 +21,9 @@ const inviteSchema = z.object({
 });
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export async function createInvitation(input: unknown, localeValue: string) {
+export async function createInvitation(input: unknown, localeValue: string, organizationId: string) {
   const locale = localeValue === "ru" ? "ru" : "en";
-  const workspace = await getActiveWorkspace("ADMIN");
+  const workspace = await getWorkspaceForOrganization(organizationId, "ADMIN");
   if (!workspace) return {ok: false as const, error: "FORBIDDEN"};
   const parsed = inviteSchema.safeParse(input);
   if (!parsed.success) return {ok: false as const, error: "INVALID_INPUT"};
@@ -94,7 +94,7 @@ export async function createInvitation(input: unknown, localeValue: string) {
 
 export async function updateMemberRole(formData: FormData) {
   const locale = getLocaleValue(formData.get("locale"));
-  const workspace = await getActiveWorkspace("ADMIN");
+  const workspace = await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "ADMIN");
   if (!workspace) return;
   const id = String(formData.get("membershipId") ?? "");
   const roleValue = String(formData.get("role") ?? "");
