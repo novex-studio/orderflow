@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {calculateTelegramLineTotal, parseTelegramBuyArguments} from "../src/lib/telegram-order.ts";
+import {calculateTelegramLineTotal, isValidTelegramUpdateId, parseTelegramBuyArguments} from "../src/lib/telegram-order.ts";
 
 test("parses a product number with default quantity", () => {
   assert.deepEqual(parseTelegramBuyArguments(["2"]), {productNumber: 2, quantity: 1});
@@ -25,4 +25,12 @@ test("rejects unsafe totals and invalid values", () => {
   assert.equal(calculateTelegramLineTotal(Number.MAX_SAFE_INTEGER, 2), null);
   assert.equal(calculateTelegramLineTotal(-1, 1), null);
   assert.equal(calculateTelegramLineTotal(100, 0), null);
+});
+
+test("accepts only safe non-negative Telegram update IDs", () => {
+  assert.equal(isValidTelegramUpdateId(0), true);
+  assert.equal(isValidTelegramUpdateId(123456), true);
+  for (const value of [undefined, null, "123", -1, 1.5, Number.MAX_SAFE_INTEGER + 1, NaN]) {
+    assert.equal(isValidTelegramUpdateId(value), false);
+  }
 });
