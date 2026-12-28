@@ -41,7 +41,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - In-app notifications for Owners, Admins and Managers when a new order is placed.
 - Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry); sensitive team mutations re-check the actor's current membership role inside the database transaction, and reissued invitations invalidate their previous tokens.
 - Accepting a workspace invitation switches the active workspace to the newly joined organization.
-- Workspace invitations are sent through Resend when configured; a manual copyable link remains available if delivery is unavailable.
+- Workspace invitations are disabled until Resend is configured; once configured, invitations are delivered by email and require a verified account email before acceptance.
 - Workspace activity timeline combining order events and audit records for invitations, membership and catalog changes; deleting an order preserves a tenant-scoped audit snapshot even though its order events are removed.
 - Shared Telegram webhook with organization-specific `shop_<slug>` links, tenant-scoped Telegram identity registration, active catalog browsing with stable product IDs, and customer order placement with `/buy PRODUCT_ID [QTY]`.
 - Telegram-created orders use server-side product prices, tenant-scoped order records, order-event history and in-app notifications for workspace Owners, Admins and Managers.
@@ -50,7 +50,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 ## Remaining work before production
 
 - Configure a verified Resend sender and add `RESEND_API_KEY` plus `EMAIL_FROM` to Vercel environments; email verification, invitations and password recovery are implemented but remain disabled until configured.
-- Configure an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` plus `UPSTASH_REDIS_REST_TOKEN` in Vercel. Until both are present, Better Auth falls back to process-local in-memory rate-limit counters; do not treat that fallback as production-grade across serverless instances.
+- Configure an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` plus `UPSTASH_REDIS_REST_TOKEN` in Vercel Production. Local development and Preview may use process-local in-memory counters; production rejects rate-limited actions when shared Redis is not configured or unavailable.
 - Complete audit coverage for every sensitive business operation.
 - Automated unit tests cover role hierarchy, money parsing, invitation policies, CSV formula-injection handling and Telegram order command validation. PostgreSQL integration tests verify tenant-scoped reads, composite foreign-key isolation for products, categories, customers, orders and order items, and uniqueness of Telegram webhook update IDs in CI.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
