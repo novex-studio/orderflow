@@ -43,7 +43,14 @@
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.3",
     "autoprefixer": "^10.4.21",
-    "postcss": "^8.5.6",
+    "postcss": "^8.5.23",
     "tailwindcss-animate": "^1.0.7"
+  },
+  "overrides": {
+    "deepmerge-ts": "^8.0.1",
+    "effect": "^3.22.1",
+    "next": {
+      "postcss": "^8.5.23"
+    }
   }
 }
