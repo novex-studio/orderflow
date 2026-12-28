@@ -157,10 +157,6 @@ export async function POST(request: NextRequest) {
       }
       const {productNumber, quantity} = selection;
       const product = products[productNumber - 1];
-      if (product.currency !== identity.organization.currency) {
-        await reply(chatId, "This product uses a different currency than the workspace. Please contact the company.");
-        return NextResponse.json({ok: true});
-      }
       const totalAmount = calculateTelegramLineTotal(product.priceAmount, quantity);
       if (totalAmount === null) {
         await reply(chatId, "This order total is invalid. Please contact the company.");
@@ -182,7 +178,6 @@ export async function POST(request: NextRequest) {
               totalAmount,
               note: `Telegram order from @${message?.from?.username ?? "customer"}`,
               items: {create: [{
-                organizationId: identity.organizationId,
                 productId: product.id,
                 nameSnapshot: product.name,
                 unitPriceAmount: product.priceAmount,
