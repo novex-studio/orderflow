@@ -5,7 +5,7 @@ import {redirect} from "next/navigation";
 import {z} from "zod";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
-import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
+import {getWorkspaceForOrganization, getLocaleValue} from "@/lib/workspace-access";
 import {writeAuditLog} from "@/lib/audit";
 
 const customerSchema = z.object({
@@ -21,7 +21,7 @@ function back(locale: string, error?: string): never {
 
 export async function createCustomer(formData: FormData) {
   const locale = getLocaleValue(formData.get("locale"));
-  const workspace = await getActiveWorkspace("MANAGER");
+  const workspace = await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "MANAGER");
   if (!workspace) back(locale, "forbidden");
   const parsed = customerSchema.safeParse({
     name: formData.get("name"),
@@ -47,7 +47,7 @@ export async function createCustomer(formData: FormData) {
 
 export async function updateCustomer(formData: FormData) {
   const locale = getLocaleValue(formData.get("locale"));
-  const workspace = await getActiveWorkspace("MANAGER");
+  const workspace = await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "MANAGER");
   if (!workspace) back(locale, "forbidden");
   const id = String(formData.get("id") ?? "");
   const parsed = customerSchema.safeParse({
@@ -75,7 +75,7 @@ export async function updateCustomer(formData: FormData) {
 
 export async function deleteCustomer(formData: FormData) {
   const locale = getLocaleValue(formData.get("locale"));
-  const workspace = await getActiveWorkspace("ADMIN");
+  const workspace = await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "ADMIN");
   if (!workspace) back(locale, "forbidden");
   const id = String(formData.get("id") ?? "");
   if (!id) back(locale, "invalid");
