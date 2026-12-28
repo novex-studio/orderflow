@@ -6,7 +6,7 @@ import {z} from "zod";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getWorkspaceForOrganization, getLocaleValue} from "@/lib/workspace-access";
-import {writeAuditLog} from "@/lib/audit";
+import {writeAuditLogInTransaction} from "@/lib/audit";
 
 const customerSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -31,16 +31,18 @@ export async function createCustomer(formData: FormData) {
   });
   if (!parsed.success) back(locale, "invalid");
 
-  const created = await prisma.customer.create({
-    data: {
-      organizationId: workspace.organization.id,
-      name: parsed.data.name,
-      email: parsed.data.email || null,
-      phone: parsed.data.phone || null,
-      notes: parsed.data.notes || null
-    }
+  await prisma.$transaction(async tx => {
+    const created = await tx.customer.create({
+      data: {
+        organizationId: workspace.organization.id,
+        name: parsed.data.name,
+        email: parsed.data.email || null,
+        phone: parsed.data.phone || null,
+        notes: parsed.data.notes || null
+      }
+    });
+    await writeAuditLogInTransaction(tx,{organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CUSTOMER_CREATED",entityType:"CUSTOMER",entityId:created.id,summary:`Created customer ${created.name}`});
   });
-  await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CUSTOMER_CREATED",entityType:"CUSTOMER",entityId:created.id,summary:`Created customer ${created.name}`});
   revalidatePath(`/${locale}/customers`);
   back(locale);
 }
@@ -58,17 +60,21 @@ export async function updateCustomer(formData: FormData) {
   });
   if (!id || !parsed.success) back(locale, "invalid");
 
-  const result = await prisma.customer.updateMany({
-    where: {id, organizationId: workspace.organization.id},
-    data: {
-      name: parsed.data.name,
-      email: parsed.data.email || null,
-      phone: parsed.data.phone || null,
-      notes: parsed.data.notes || null
-    }
+  const updatedCount = await prisma.$transaction(async tx => {
+    const result = await tx.customer.updateMany({
+      where: {id, organizationId: workspace.organization.id},
+      data: {
+        name: parsed.data.name,
+        email: parsed.data.email || null,
+        phone: parsed.data.phone || null,
+        notes: parsed.data.notes || null
+      }
+    });
+    if (result.count !== 1) return result.count;
+    await writeAuditLogInTransaction(tx,{organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CUSTOMER_UPDATED",entityType:"CUSTOMER",entityId:id,summary:"Updated customer"});
+    return result.count;
   });
-  if (result.count !== 1) back(locale, "notfound");
-  await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CUSTOMER_UPDATED",entityType:"CUSTOMER",entityId:id,summary:"Updated customer"});
+  if (updatedCount !== 1) back(locale, "notfound");
   revalidatePath(`/${locale}/customers`);
   back(locale);
 }
@@ -79,15 +85,19 @@ export async function deleteCustomer(formData: FormData) {
   if (!workspace) back(locale, "forbidden");
   const id = String(formData.get("id") ?? "");
   if (!id) back(locale, "invalid");
-  let result: Prisma.BatchPayload;
+  let deletedCount = 0;
   try {
-    result = await prisma.customer.deleteMany({where: {id, organizationId: workspace.organization.id}});
+    deletedCount = await prisma.$transaction(async tx => {
+      const result = await tx.customer.deleteMany({where: {id, organizationId: workspace.organization.id}});
+      if (result.count !== 1) return result.count;
+      await writeAuditLogInTransaction(tx,{organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CUSTOMER_DELETED",entityType:"CUSTOMER",entityId:id,summary:"Deleted customer"});
+      return result.count;
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") back(locale, "used");
     throw error;
   }
-  if (result.count !== 1) back(locale, "notfound");
-  await writeAuditLog({organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CUSTOMER_DELETED",entityType:"CUSTOMER",entityId:id,summary:"Deleted customer"});
+  if (deletedCount !== 1) back(locale, "notfound");
   revalidatePath(`/${locale}/customers`);
   back(locale);
 }
