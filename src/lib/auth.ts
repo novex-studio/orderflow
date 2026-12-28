@@ -61,7 +61,7 @@ export const auth = betterAuth({
     },
     sendOnSignUp: emailConfigured,
     sendOnSignIn: emailConfigured,
-    autoSignInAfterVerification: true,
+    autoSignInAfterVerification: false,
     expiresIn: 60 * 60
   },
   session: {
