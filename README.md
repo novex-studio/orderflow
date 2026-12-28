@@ -105,7 +105,7 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 2. Configure Upstash Redis in Vercel and verify shared auth rate limits across deployments.
 3. Expand automated tests to cover tenant isolation, authorization and database business logic.
 4. Expand database integration coverage to membership permissions, invitation races and destructive operations.
-5. Apply the additive Telegram idempotency field to Neon, then test Telegram catalog ordering and staff notification delivery.
+5. Deploy the latest Preview after the Vercel rate limit resets, then test Telegram catalog ordering, duplicate-update handling and staff notification delivery end to end.
 6. Establish reviewed Prisma migrations, backups, monitoring and operational runbooks.
 7. Complete audit coverage, pagination and accessibility review.
 
