@@ -7,6 +7,10 @@ export async function consumeRateLimit(key: string, limit: number, windowSeconds
   if (!Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(windowSeconds) || windowSeconds < 1) {
     throw new TypeError("Invalid rate limit configuration");
   }
+  if (!authSecondaryStorage && process.env.VERCEL_ENV === "production") {
+    // Production rate limits must be shared across serverless instances.
+    return false;
+  }
   if (authSecondaryStorage) {
     try {
       const count = await authSecondaryStorage.increment(`action-rate:${key}`, windowSeconds);
