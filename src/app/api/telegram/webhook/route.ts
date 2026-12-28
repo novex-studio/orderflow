@@ -2,6 +2,7 @@ import {NextRequest, NextResponse} from "next/server";
 import {randomUUID} from "node:crypto";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
+import {calculateTelegramLineTotal, parseTelegramBuyArguments} from "@/lib/telegram-order";
 
 export const runtime = "nodejs";
 
@@ -149,21 +150,19 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ok: true});
       }
 
-      const productNumber = Number(args[0]);
-      const quantity = args[1] === undefined ? 1 : Number(args[1]);
-      if (!Number.isInteger(productNumber) || productNumber < 1 || productNumber > products.length ||
-          !Number.isInteger(quantity) || quantity < 1 || quantity > 99 || args.length > 2) {
-        await reply(chatId, "Usage: /buy NUMBER [QTY]\nExample: /buy 2 3\nSend /catalog to see product numbers.");
+      const selection = parseTelegramBuyArguments(args);
+      if (!selection || selection.productNumber > products.length) {
+        await reply(chatId, "Usage: /buy NUMBER [QTY]\\nExample: /buy 2 3\\nSend /catalog to see product numbers.");
         return NextResponse.json({ok: true});
       }
-
+      const {productNumber, quantity} = selection;
       const product = products[productNumber - 1];
       if (product.currency !== identity.organization.currency) {
         await reply(chatId, "This product uses a different currency than the workspace. Please contact the company.");
         return NextResponse.json({ok: true});
       }
-      const totalAmount = product.priceAmount * quantity;
-      if (!Number.isSafeInteger(totalAmount) || totalAmount < 0) {
+      const totalAmount = calculateTelegramLineTotal(product.priceAmount, quantity);
+      if (totalAmount === null) {
         await reply(chatId, "This order total is invalid. Please contact the company.");
         return NextResponse.json({ok: true});
       }
