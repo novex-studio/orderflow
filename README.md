@@ -118,6 +118,10 @@ The authenticated dashboard, catalog, orders, customers, team and analytics page
 
 The repository includes a manually gated GitHub Actions workflow for applying the Prisma schema to the configured Neon database. Keep database credentials in GitHub Actions secrets; never commit them. The workflow validates the schema and runs `prisma db push` without `--accept-data-loss`.
 
+## Telegram database update
+
+The Telegram webhook idempotency field is additive and nullable. The guarded provisioning workflow applies this schema with Prisma `db push` and does not use a data-loss override.
+
 ## Telegram webhook setup (development / preview)
 
 1. Create one bot with BotFather and set `TELEGRAM_BOT_TOKEN` as a server-only environment variable.
