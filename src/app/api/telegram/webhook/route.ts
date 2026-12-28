@@ -1,4 +1,5 @@
 import {NextRequest, NextResponse} from "next/server";
+import {randomUUID} from "node:crypto";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 
@@ -167,7 +168,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ok: true});
       }
 
-      const orderNumber = `ORD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const orderNumber = `ORD-${randomUUID().slice(0, 8).toUpperCase()}`;
       const updateId = Number.isSafeInteger(update.update_id) ? String(update.update_id) : null;
       let createdOrder: {id: string; orderNumber: string};
       try {
