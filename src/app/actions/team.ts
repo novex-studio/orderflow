@@ -3,7 +3,7 @@
 import {createHash, randomBytes} from "node:crypto";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
-import {MembershipRole, Prisma} from "@prisma/client";
+import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
 import {getCurrentSession} from "@/lib/tenant";
@@ -77,7 +77,7 @@ export async function updateMemberRole(formData: FormData) {
   const id = String(formData.get("membershipId") ?? "");
   const roleValue = String(formData.get("role") ?? "");
   if (!id || !["ADMIN", "MANAGER", "VIEWER"].includes(roleValue)) return;
-  const role = roleValue as MembershipRole;
+  const role = roleValue as "ADMIN" | "MANAGER" | "VIEWER";
   const target = await prisma.membership.findFirst({where: {id, organizationId: workspace.organization.id}, include: {user: true}});
   if (!target || !canChangeMemberRole(workspace.membership.role, workspace.membership.id, target.role, target.id, role)) return;
   const changed = await prisma.membership.updateMany({
