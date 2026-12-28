@@ -20,8 +20,12 @@ export async function createCategory(formData:FormData) {
   const parsed=schema.safeParse({name:formData.get("name")});
   if(!parsed.success) back(locale,"invalid-category");
   const base=slugify(parsed.data.name)||"category";
-  await prisma.$transaction(async tx=>{const created=await tx.category.create({data:{organizationId:workspace.organization.id,name:parsed.data.name,slug:`${base}-${randomUUID().slice(0,6)}`}});await writeAuditLogInTransaction(tx,{organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CATEGORY_CREATED",entityType:"CATEGORY",entityId:created.id,summary:`Created category ${created.name}`});});
-  catch(error) {if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002") back(locale,"duplicate-category");throw error;}
+  try {
+    await prisma.$transaction(async tx=>{
+      const created=await tx.category.create({data:{organizationId:workspace.organization.id,name:parsed.data.name,slug:`${base}-${randomUUID().slice(0,6)}`}});
+      await writeAuditLogInTransaction(tx,{organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"CATEGORY_CREATED",entityType:"CATEGORY",entityId:created.id,summary:`Created category ${created.name}`});
+    });
+  } catch(error) {if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002") back(locale,"duplicate-category");throw error;}
   revalidatePath(`/${locale}/products`); back(locale);
 }
 
