@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   monthStart.setHours(0,0,0,0);
   const [totalOrders, completedOrders, customersCount, completedValue, recentOrders, completedItems] = await Promise.all([
     prisma.order.count({where:{organizationId,createdAt:{gte:monthStart}}}),
-    prisma.order.count({where:{organizationId,status:"COMPLETED",createdAt:{gte:monthStart}}}),
+    prisma.order.count({where:{organizationId,status:"COMPLETED",completedAt:{gte:monthStart}}}),
     prisma.customer.count({where:{organizationId}}),
     prisma.order.aggregate({where:{organizationId,status:"COMPLETED",createdAt:{gte:monthStart}},_sum:{totalAmount:true}}),
     prisma.order.findMany({where:{organizationId},include:{customer:true},orderBy:{createdAt:"desc"},take:6}),
