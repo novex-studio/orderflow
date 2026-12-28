@@ -27,6 +27,18 @@ test("PostgreSQL enforces tenant boundaries on composite relations", async () =>
     const customerB = await prisma.customer.create({
       data: {organizationId: orgB.id, name: "Private customer"}
     });
+    const userA = await prisma.user.create({
+      data: {email: `tenant-a-${suffix}@example.test`, name: "Tenant A user"}
+    });
+    const userB = await prisma.user.create({
+      data: {email: `tenant-b-${suffix}@example.test`, name: "Tenant B user"}
+    });
+    const membershipA = await prisma.membership.create({
+      data: {organizationId: orgA.id, userId: userA.id, role: "OWNER"}
+    });
+    const membershipB = await prisma.membership.create({
+      data: {organizationId: orgB.id, userId: userB.id, role: "OWNER"}
+    });
     const orderA = await prisma.order.create({
       data: {organizationId: orgA.id, orderNumber: `ORD-A-${suffix}`}
     });
@@ -59,6 +71,47 @@ test("PostgreSQL enforces tenant boundaries on composite relations", async () =>
       }),
       (error) => error?.code === "P2003"
     );
+
+    await assert.rejects(
+      prisma.notification.create({
+        data: {
+          organizationId: orgA.id,
+          recipientMembershipId: membershipB.id,
+          type: "ORDER_CREATED",
+          title: "Cross-tenant notification",
+          body: "This must be rejected"
+        }
+      }),
+      (error) => error?.code === "P2003"
+    );
+
+    await assert.rejects(
+      prisma.telegramIdentity.create({
+        data: {
+          organizationId: orgA.id,
+          membershipId: membershipB.id,
+          telegramUserId: `telegram-${suffix}`
+        }
+      }),
+      (error) => error?.code === "P2003"
+    );
+
+    await prisma.notification.create({
+      data: {
+        organizationId: orgA.id,
+        recipientMembershipId: membershipA.id,
+        type: "ORDER_CREATED",
+        title: "Tenant A notification",
+        body: "Valid same-tenant reference"
+      }
+    });
+    await prisma.telegramIdentity.create({
+      data: {
+        organizationId: orgA.id,
+        membershipId: membershipA.id,
+        telegramUserId: `telegram-a-${suffix}`
+      }
+    });
 
     await assert.rejects(
       prisma.orderItem.create({
@@ -112,6 +165,9 @@ test("PostgreSQL enforces tenant boundaries on composite relations", async () =>
   } finally {
     await prisma.organization.deleteMany({
       where: {id: {in: [orgA.id, orgB.id]}}
+    });
+    await prisma.user.deleteMany({
+      where: {id: {in: [userA.id, userB.id]}}
     });
   }
 });
