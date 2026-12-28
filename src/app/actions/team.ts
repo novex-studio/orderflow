@@ -8,7 +8,6 @@ import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
 import {getCurrentSession} from "@/lib/tenant";
-import {writeAuditLog} from "@/lib/audit";
 import {isEmailConfigured, sendEmail} from "@/lib/email";
 import {isValidInvitationToken} from "@/lib/invitation-token";
 import {canChangeMemberRole, canInviteRole, canRemoveMember} from "@/lib/team-policy";
@@ -74,7 +73,6 @@ export async function createInvitation(input: unknown, localeValue: string) {
     return {invitation};
   });
   if ("error" in result) return {ok: false as const, error: result.error};
-  const invitation = result.invitation;
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000";
   const inviteUrl = `${baseUrl.replace(/\/$/, "")}/${locale}/invite/${token}`;
   let emailSent = false;
