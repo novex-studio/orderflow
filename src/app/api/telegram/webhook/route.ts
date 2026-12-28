@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 type TelegramMessage = {
   text?: string;
-  chat?: {id: number};
+  chat?: {id: number; type?: "private" | "group" | "supergroup" | "channel"};
   from?: {id: number; username?: string};
 };
 type TelegramUpdate = {update_id?: number; message?: TelegramMessage};
@@ -88,6 +88,10 @@ export async function POST(request: NextRequest) {
     const normalized = command.split("@")[0].toLowerCase();
 
     if (normalized === "/link") {
+      if (message?.chat?.type !== "private") {
+        await reply(chatId, "For account security, link staff alerts in a private chat with the bot.");
+        return NextResponse.json({ok: true});
+      }
       const token = args[0] ?? "";
       if (args.length !== 1 || !/^[A-Za-z0-9_-]{32}$/.test(token)) {
         await reply(chatId, "Use the one-time command copied from OrderFlow → Team.");
