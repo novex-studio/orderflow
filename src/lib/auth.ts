@@ -2,8 +2,10 @@ import {betterAuth} from "better-auth";
 import {prismaAdapter} from "better-auth/adapters/prisma";
 import {nextCookies} from "better-auth/next-js";
 import {prisma} from "@/lib/prisma";
+import {isEmailConfigured, sendEmail} from "@/lib/email";
 
 const isConfigured = Boolean(process.env.BETTER_AUTH_SECRET);
+const emailConfigured = isEmailConfigured();
 
 export const auth = betterAuth({
   appName: "OrderFlow",
@@ -14,7 +16,20 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 10,
     maxPasswordLength: 128,
-    requireEmailVerification: false
+    requireEmailVerification: emailConfigured
+  },
+  emailVerification: {
+    sendVerificationEmail: async ({user, url}) => {
+      await sendEmail({
+        to: user.email,
+        subject: "Verify your OrderFlow email",
+        text: `Verify your email address to activate your OrderFlow account:\n\n${url}\n\nThis link expires in one hour. If you did not create an account, you can ignore this message.`
+      });
+    },
+    sendOnSignUp: emailConfigured,
+    sendOnSignIn: emailConfigured,
+    autoSignInAfterVerification: true,
+    expiresIn: 60 * 60
   },
   session: {
     expiresIn: 60 * 60 * 24 * 14,
@@ -29,3 +44,5 @@ export const auth = betterAuth({
 export function isAuthConfigured() {
   return isConfigured && Boolean(process.env.DATABASE_URL);
 }
+
+export {isEmailConfigured};
