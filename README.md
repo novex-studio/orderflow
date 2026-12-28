@@ -25,6 +25,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Better Auth email/password integration.
 - Prisma persistence models for users, sessions, accounts and verification.
 - Registration and sign-in forms in English and Russian.
+- Email verification through Resend when `RESEND_API_KEY` and `EMAIL_FROM` are configured; unverified accounts cannot sign in while delivery is enabled.
 - Server-side membership and role-checking helpers.
 - Organization creation with the creator assigned the Owner role.
 - Active workspace selector backed by an HTTP-only cookie and server-side membership validation.
@@ -37,18 +38,20 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Live dashboard and analytics, including completed order value (not payment revenue) and tenant-scoped CSV export.
 - In-app notifications for Owners, Admins and Managers when a new order is placed.
 - Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry).
+- Workspace invitations are sent through Resend when configured; a manual copyable link remains available if delivery is unavailable.
 - Workspace activity timeline combining order events and audit records for invitations, membership and catalog changes.
 - Shared Telegram webhook with organization-specific `shop_<slug>` links, tenant-scoped Telegram identity registration, and public active-catalog browsing.
 
 ## Remaining work before production
 
-- Email verification and password reset.
+- Configure a verified Resend sender and add `RESEND_API_KEY` plus `EMAIL_FROM` to Vercel environments; email verification and invitation delivery are implemented but remain disabled until configured.
+- Password reset.
 - Rate limiting and abuse protection for authentication, invitations and public webhooks.
 - Complete audit coverage for every sensitive business operation.
 - Initial automated unit tests cover role hierarchy, money parsing and invitation-token format; database integration, tenant-isolation and end-to-end security tests remain required.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
 - Telegram order placement and outbound Telegram notifications.
-- Email delivery for workspace invitations.
+
 - Full pagination, advanced filtering and broader accessibility checks.
 - Production monitoring, operational alerts and security review.
 
@@ -70,6 +73,7 @@ The current app is a working development/preview build, not a production-hardene
 2. Install dependencies: `npm install`.
 3. Copy `.env.example` to `.env`.
 4. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`.
+5. Optionally set `RESEND_API_KEY` and a verified `EMAIL_FROM` sender to enable email verification and invitation delivery.
 5. Generate the Prisma client: `npm run db:generate`.
 6. Apply the schema to a development database: `npx prisma db push`.
 7. Start the app: `npm run dev`.
