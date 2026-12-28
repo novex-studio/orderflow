@@ -320,7 +320,7 @@ export async function POST(request: NextRequest) {
         });
         await Promise.allSettled(staffChats.flatMap(staff => staff.chatId ? [
           telegram("sendMessage", {
-            chat_id: Number(staff.chatId),
+            chat_id: staff.chatId,
             text: `New Telegram order ${createdOrder.orderNumber}: ${quantity} × ${product.name} — ${total}`,
             disable_web_page_preview: true
           })
