@@ -1,16 +1,14 @@
 export const MAX_MINOR_UNITS = 2_147_483_647;
 
-export type TelegramBuySelection = {productNumber: number; quantity: number};
+export type TelegramBuySelection = {productId: string; quantity: number};
 
 export function parseTelegramBuyArguments(args: readonly string[]): TelegramBuySelection | null {
   if (args.length < 1 || args.length > 2) return null;
-  if (!/^\d+$/.test(args[0])) return null;
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(args[0])) return null;
   if (args.length === 2 && !/^\d+$/.test(args[1])) return null;
-  const productNumber = Number(args[0]);
   const quantity = args.length === 2 ? Number(args[1]) : 1;
-  if (!Number.isSafeInteger(productNumber) || productNumber < 1 || productNumber > 30) return null;
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99) return null;
-  return {productNumber, quantity};
+  return {productId: args[0], quantity};
 }
 
 export function calculateTelegramLineTotal(priceAmount: number, quantity: number): number | null {
