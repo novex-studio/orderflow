@@ -23,7 +23,7 @@ export function TeamManager({locale, members, invitations, canManage, isOwner}: 
     event.preventDefault();setError("");setLink("");setEmailSent(false);
     startTransition(async()=>{
       const result=await createInvitation({email,role},locale);
-      if(!result.ok){setError(messages[result.error]??(ru?"Не удалось создать приглашение.":"Could not create invitation."));return;}
+      if(!result.ok){setError(messages[result.error ?? ""]??(ru?"Не удалось создать приглашение.":"Could not create invitation."));return;}
       setLink(result.inviteUrl);setEmailSent(result.emailSent);setEmail("");
     });
   }
