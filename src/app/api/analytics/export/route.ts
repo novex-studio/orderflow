@@ -19,11 +19,11 @@ export async function GET(){
       items:{select:{nameSnapshot:true,skuSnapshot:true,quantity:true,unitPriceAmount:true,lineTotalAmount:true}}
     }
   });
-  const headers=["Order number","Created at","Status","Customer","Product","SKU","Quantity","Unit price (minor units)","Line total (minor units)","Order total (minor units)","Currency","Note"];
+  const headers=["Order number","Created at","Status","Customer","Product","SKU","Quantity","Unit price","Line total","Order total","Currency","Note"];
   const rows=[headers,...orders.flatMap(order=>(order.items.length?order.items:[null]).map(item=>[
     order.orderNumber,order.createdAt.toISOString(),order.status,order.customer?.name??"",
     item?.nameSnapshot??"",item?.skuSnapshot??"",item?.quantity??"",
-    item?.unitPriceAmount??"",item?.lineTotalAmount??"",order.totalAmount,order.currency,order.note??""
+    item ? (item.unitPriceAmount / 100).toFixed(2) : "",item ? (item.lineTotalAmount / 100).toFixed(2) : "",(order.totalAmount / 100).toFixed(2),order.currency,order.note??""
   ]))];
   const csv=toCsv(rows);
   return new NextResponse(csv,{
