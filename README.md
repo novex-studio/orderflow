@@ -112,7 +112,7 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 
 ## Portfolio note
 
-The authenticated dashboard, catalog, orders, customers, team and analytics pages use workspace-scoped database records. Users without an active workspace see an onboarding prompt. Telegram catalog browsing and the new customer order command are implemented in code; the latest order flow still requires the additive Neon schema update and Preview deployment. Payment processing is not implemented.
+The authenticated dashboard, catalog, orders, customers, team and analytics pages use workspace-scoped database records. Users without an active workspace see an onboarding prompt. Telegram catalog browsing, customer order placement and staff account linking are implemented in code; the latest order flow still requires the additive Neon schema update and Preview deployment. Payment processing is not implemented.
 
 ## Database provisioning
 
