@@ -29,7 +29,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Server-side membership and role-checking helpers.
 - Organization creation with the creator assigned the Owner role.
 - Active workspace selector backed by an HTTP-only cookie and server-side membership validation.
-- Strict per-endpoint authentication rate limits, including verification-email resend throttling; when both Upstash REST environment variables are present, counters use shared Redis storage across serverless instances. Sessions continue to be stored in PostgreSQL as well.
+- Strict per-endpoint authentication rate limits, including verification-email resend throttling. Vercel Production requires Upstash Redis for shared counters across serverless instances; local development and Preview may use process-local counters. Sessions continue to be stored in PostgreSQL as well.
 
 ### Business operations
 - Tenant-scoped product and customer CRUD with server-side authorization.
@@ -50,7 +50,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 ## Remaining work before production
 
 - Configure a verified Resend sender and add `RESEND_API_KEY` plus `EMAIL_FROM` to Vercel environments; email verification, invitations and password recovery are implemented but remain disabled until configured.
-- Configure an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` plus `UPSTASH_REDIS_REST_TOKEN` in Vercel Production. Local development and Preview may use process-local in-memory counters; production rejects rate-limited actions when shared Redis is not configured or unavailable.
+- Configure an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` plus `UPSTASH_REDIS_REST_TOKEN` in Vercel Production. Local development and Preview may use process-local in-memory counters; Production refuses to start authentication without shared Redis and rejects protected actions if Redis becomes unavailable.
 - Complete audit coverage for every sensitive business operation.
 - Automated unit tests cover role hierarchy, money parsing, invitation policies, CSV formula-injection handling and Telegram order command validation. PostgreSQL integration tests verify tenant-scoped reads, composite foreign-key isolation for products, categories, customers, orders and order items, and uniqueness of Telegram webhook update IDs in CI.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
