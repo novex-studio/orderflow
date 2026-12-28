@@ -10,7 +10,7 @@ import {getWorkspaceForOrganization, getLocaleValue} from "@/lib/workspace-acces
 import {getCurrentSession} from "@/lib/tenant";
 import {isEmailConfigured, sendEmail} from "@/lib/email";
 import {isValidInvitationToken} from "@/lib/invitation-token";
-import {canChangeMemberRole, canInviteRole, canRemoveMember} from "@/lib/team-policy";
+import {canChangeMemberRole, canInviteRole, canManageInvitation, canRemoveMember} from "@/lib/team-policy";
 import {hasMinimumRole} from "@/lib/access-control";
 import {evaluateInvitationAcceptance} from "@/lib/invitation-policy";
 import {ACTIVE_WORKSPACE_COOKIE} from "@/lib/workspace-context";
@@ -56,7 +56,7 @@ export async function createInvitation(input: unknown, localeValue: string, orga
     const pending = await tx.invitation.findFirst({
       where: {organizationId: workspace.organization.id, email, acceptedAt: null, expiresAt: {gt: new Date()}}
     });
-    if (pending && pending.role === "ADMIN" && actor.role !== "OWNER") {
+    if (pending && !canManageInvitation(actor.role, pending.role)) {
       return {error: "ROLE_FORBIDDEN" as const};
     }
     const invitation = pending
@@ -198,7 +198,7 @@ export async function acceptInvitation(token: string) {
       const inviter = await tx.membership.findFirst({
         where: {organizationId: invitation.organizationId, userId: invitation.invitedByUserId}
       });
-      if (!inviter || !hasMinimumRole(inviter.role, "ADMIN") || invitation.role === "OWNER" || !canInviteRole(inviter.role, invitation.role as "ADMIN" | "MANAGER" | "VIEWER")) {
+      if (!inviter || !hasMinimumRole(inviter.role, "ADMIN") || !canManageInvitation(inviter.role, invitation.role)) {
         throw new Error("INVITER_NO_LONGER_AUTHORIZED");
       }
       const claimed = await tx.invitation.updateMany({where: {id: invitation.id, tokenHash, acceptedAt: null, expiresAt: {gt: new Date()}}, data: {acceptedAt: new Date(), acceptedByUserId: session.user.id}});
@@ -250,8 +250,7 @@ export async function revokeInvitation(formData: FormData) {
       where: {id, organizationId: workspace.organization.id, acceptedAt: null}
     });
     if (!invitation) return false;
-    if (invitation.role === "OWNER") return false;
-    if (invitation.role === "ADMIN" && actor.role !== "OWNER") return false;
+    if (!canManageInvitation(actor.role, invitation.role)) return false;
     const result = await tx.invitation.deleteMany({
       where: {id: invitation.id, organizationId: workspace.organization.id, acceptedAt: null}
     });
