@@ -5,7 +5,7 @@ import {prisma} from "@/lib/prisma";
 import {getWorkspaceForOrganization} from "@/lib/workspace-access";
 
 export async function createTelegramStaffLink(organizationId: string) {
-  const workspace = await getWorkspaceForOrganization(organizationId, "VIEWER");
+  const workspace = await getWorkspaceForOrganization(organizationId, "MANAGER");
   if (!workspace) return {ok: false as const, error: "UNAUTHENTICATED"};
   const token = randomBytes(24).toString("base64url");
   const tokenHash = createHash("sha256").update(token).digest("hex");
