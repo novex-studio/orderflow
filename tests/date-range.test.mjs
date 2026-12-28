@@ -16,7 +16,7 @@ test("zoned month starts respect standard and daylight offsets", () => {
 test("zoned day boundaries account for daylight-saving changes", () => {
   const before = startOfZonedDay("America/New_York", new Date("2026-03-09T16:00:00.000Z"), 1);
   const afterTransitionDay = startOfZonedDay("America/New_York", new Date("2026-03-09T16:00:00.000Z"));
-  assert.equal(before.toISOString(), "2026-03-07T05:00:00.000Z");
+  assert.equal(before.toISOString(), "2026-03-08T05:00:00.000Z");
   assert.equal(afterTransitionDay.toISOString(), "2026-03-09T04:00:00.000Z");
   assert.equal((afterTransitionDay.getTime() - before.getTime()) / 3_600_000, 23);
 });
