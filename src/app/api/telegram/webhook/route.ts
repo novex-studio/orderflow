@@ -187,7 +187,7 @@ export async function POST(request: NextRequest) {
         },
         update: {chatId: String(chatId), username: message?.from?.username ?? null, linkedAt: new Date()}
       });
-      await reply(chatId, `You are connected to ${organization.name}. Send /catalog to browse products, then /buy NUMBER [QTY] to order.`);
+      await reply(chatId, `You are connected to ${organization.name}. Send /catalog to browse products, then /buy PRODUCT_ID [QTY] to order.`);
       return NextResponse.json({ok: true});
     }
 
@@ -198,7 +198,7 @@ export async function POST(request: NextRequest) {
         include: {organization: {select: {id: true, name: true, currency: true, locale: true}}}
       });
       if (!identity) {
-        await reply(chatId, "First open your company's OrderFlow link to connect: t.me/YourBot?start=shop_your-company");
+        await reply(chatId, "First open the Telegram link provided by your company to connect.");
         return NextResponse.json({ok: true});
       }
 
