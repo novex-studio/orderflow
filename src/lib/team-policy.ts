@@ -27,3 +27,8 @@ export function canRemoveMember(
   if (actorRole !== "OWNER" && targetRole === "ADMIN") return false;
   return true;
 }
+
+export function canManageInvitation(actorRole: WorkspaceRole, invitationRole: WorkspaceRole) {
+  if (invitationRole === "OWNER") return false;
+  return invitationRole !== "ADMIN" || actorRole === "OWNER";
+}
