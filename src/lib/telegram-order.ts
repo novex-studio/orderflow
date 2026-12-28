@@ -21,3 +21,7 @@ export function calculateTelegramLineTotal(priceAmount: number, quantity: number
 export function isValidTelegramUpdateId(value: unknown): value is number {
   return Number.isSafeInteger(value) && typeof value === "number" && value >= 0;
 }
+
+export function isPrivateTelegramChat(chatType: unknown): boolean {
+  return chatType === "private";
+}
