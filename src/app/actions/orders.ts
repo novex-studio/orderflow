@@ -67,7 +67,11 @@ export async function updateOrderStatus(formData:FormData) {
   await prisma.$transaction(async tx=>{
     const current=await tx.order.findFirst({where:{id,organizationId:workspace.organization.id},select:{status:true}});
     if(!current) return;
-    await tx.order.updateMany({where:{id,organizationId:workspace.organization.id},data:{status}});
+    const updated = await tx.order.updateMany({
+      where: {id, organizationId: workspace.organization.id, status: current.status},
+      data: {status}
+    });
+    if (updated.count !== 1) return;
     await tx.orderEvent.create({data:{organizationId:workspace.organization.id,orderId:id,actorMembershipId:workspace.membership.id,type:"ORDER_STATUS_CHANGED",payload:{from:current.status,to:status} as Prisma.InputJsonValue}});
   });
   revalidatePath(`/${locale}/orders`); revalidatePath(`/${locale}`); back(locale);
