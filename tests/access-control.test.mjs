@@ -11,6 +11,7 @@ test("role hierarchy grants only the required minimum role", () => {
   }
 });
 
-test("unknown roles are not accepted by the typed access helper at runtime", () => {
-  assert.throws(() => hasMinimumRole("UNKNOWN", "VIEWER"));
+test("unknown roles fail closed at runtime", () => {
+  assert.equal(hasMinimumRole("UNKNOWN", "VIEWER"), false);
+  assert.equal(hasMinimumRole("OWNER", "UNKNOWN"), false);
 });
