@@ -19,8 +19,17 @@ async function telegram(method:string,payload:Record<string,unknown>) {
     body:JSON.stringify(payload),
     cache:"no-store"
   });
-  if(!response.ok) throw new Error("TELEGRAM_API_ERROR");
-  return response.json();
+  const result=await response.json().catch(()=>null) as {ok?:boolean;error_code?:number;description?:string}|null;
+  if(!response.ok || !result?.ok) {
+    console.error("[telegram-webhook] Telegram API rejected request", {
+      method,
+      status:response.status,
+      errorCode:result?.error_code??null,
+      description:result?.description??"Invalid Telegram API response"
+    });
+    throw new Error(`TELEGRAM_API_ERROR_${result?.error_code??response.status}`);
+  }
+  return result;
 }
 
 async function reply(chatId:number,text:string) {
@@ -113,8 +122,11 @@ export async function POST(request:NextRequest) {
     }
 
     await reply(chatId,"Unknown command. Send /help to see available commands.");
-  } catch {
-    // Do not leak database or Telegram API details to the public webhook caller.
+  } catch (error) {
+    // Log a sanitized diagnostic; never log bot tokens, webhook secrets, or update payloads.
+    console.error("[telegram-webhook] Update failed", {
+      error: error instanceof Error ? error.message : "UNKNOWN_ERROR"
+    });
     return NextResponse.json({ok:false},{status:500});
   }
   return NextResponse.json({ok:true});
