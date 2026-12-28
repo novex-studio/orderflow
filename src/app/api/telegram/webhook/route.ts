@@ -286,7 +286,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ok: true});
       }
 
-      const orderNumber = `ORD-${randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase()}`;
+      const orderNumber = `ORD-${randomUUID().replaceAll("-", "").toUpperCase()}`;
       const updateId = String(update.update_id);
       let createdOrder: {id: string; orderNumber: string};
       try {
