@@ -43,7 +43,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Accepting a workspace invitation switches the active workspace to the newly joined organization.
 - Workspace invitations are sent through Resend when configured; a manual copyable link remains available if delivery is unavailable.
 - Workspace activity timeline combining order events and audit records for invitations, membership and catalog changes; deleting an order preserves a tenant-scoped audit snapshot even though its order events are removed.
-- Shared Telegram webhook with organization-specific `shop_<slug>` links, tenant-scoped Telegram identity registration, numbered active catalog browsing, and customer order placement with `/buy NUMBER [QTY]`.
+- Shared Telegram webhook with organization-specific `shop_<slug>` links, tenant-scoped Telegram identity registration, active catalog browsing with stable product IDs, and customer order placement with `/buy PRODUCT_ID [QTY]`.
 - Telegram-created orders use server-side product prices, tenant-scoped order records, order-event history and in-app notifications for workspace Owners, Admins and Managers.
 - Telegram webhook update IDs are stored uniquely on order events to prevent duplicate orders when Telegram retries a delivery; order confirmations are sent after the database transaction.
 
@@ -59,7 +59,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Full pagination, advanced filtering and broader accessibility checks.
 - Production monitoring, operational alerts and security review.
 
-The current app is a working development/preview build, not a production-hardened service. Resend and Upstash Redis are not yet configured for production. The shared Telegram bot and webhook are configured on Preview; production environment configuration still needs verification. No payment processing is implemented; completed order value must not be described as paid revenue.
+The current app is a working development/preview build, not a production-hardened service. Resend and Upstash Redis are not yet configured for production. The shared Telegram bot and webhook are configured on Preview; production environment configuration still needs verification. Telegram order attempts are rate-limited per user and workspace. No payment processing is implemented; completed order value must not be described as paid revenue.
 
 ## Stack
 
@@ -112,7 +112,7 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 
 ## Portfolio note
 
-The authenticated dashboard, catalog, orders, customers, team and analytics pages use workspace-scoped database records. Users without an active workspace see an onboarding prompt. Telegram catalog browsing, customer order placement and staff account linking are implemented in code; the additive Neon schema update is applied, while the latest order flow still needs a fresh Preview deployment and end-to-end testing. Payment processing is not implemented.
+The authenticated dashboard, catalog, orders, customers, team and analytics pages use workspace-scoped database records. Workspace mutations require explicit organization IDs and re-check membership and role server-side. Users without an active workspace see an onboarding prompt. Telegram catalog browsing, customer order placement and staff account linking are implemented in code; the additive Neon schema update is applied, while the latest order flow still needs a fresh Preview deployment and end-to-end testing. Payment processing is not implemented.
 
 ## Database provisioning
 
@@ -128,6 +128,6 @@ The Telegram webhook idempotency field is additive and nullable. The guarded pro
 2. Generate a long random `TELEGRAM_WEBHOOK_SECRET` and set it in the same environment.
 3. Deploy the application, then configure Telegram's webhook URL as `https://YOUR_HOST/api/telegram/webhook`, passing the same secret as Telegram's `secret_token` parameter to `setWebhook`.
 4. A workspace entry link uses `https://t.me/YOUR_BOT_USERNAME?start=shop_WORKSPACE_SLUG`. The slug is resolved server-side; clients cannot choose an organization ID.
-5. Users can send `/catalog` to browse active products for the most recently opened workspace in that Telegram chat, then place an order with `/buy NUMBER [QTY]` (for example, `/buy 2 3`). Workspace staff can connect Telegram alerts from the Team page by generating a one-time code and sending `/link CODE` to the bot. The order is created as Pending using the current server-side catalog price; no payment is collected. Telegram retries are deduplicated using the Telegram update ID.
+5. Users can send `/catalog` to browse active products for the most recently opened workspace in that Telegram chat, then place an order using the exact product ID displayed in the catalog: `/buy PRODUCT_ID [QTY]`. The bot rechecks that product is active in the same workspace and reads its current price from the database. Workspace staff can connect Telegram alerts from the Team page by generating a one-time code and sending `/link CODE` to the bot. The order is created as Pending using the current server-side catalog price; no payment is collected. Telegram retries are deduplicated using the Telegram update ID.
 
 Never expose either Telegram secret in browser code or commit it to the repository.
