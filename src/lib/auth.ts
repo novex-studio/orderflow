@@ -73,8 +73,10 @@ export const auth = betterAuth({
     ...(process.env.BETTER_AUTH_TRUSTED_ORIGINS
       ? process.env.BETTER_AUTH_TRUSTED_ORIGINS.split(",").map((origin) => origin.trim()).filter(Boolean)
       : []),
-    // Scope preview trust to this project's Vercel deployment hostnames only.
-    "https://orderflow-*-oxide1eureka.vercel.app",
+    ...(process.env.BETTER_AUTH_URL ? [new URL(process.env.BETTER_AUTH_URL).origin] : []),
+    ...(process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL
+      ? [`https://${process.env.VERCEL_URL}`]
+      : []),
   ],
   plugins: [nextCookies()]
 });
