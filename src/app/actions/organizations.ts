@@ -6,12 +6,13 @@ import {auth} from "@/lib/auth";
 import {prisma} from "@/lib/prisma";
 import {cookies, headers} from "next/headers";
 import {ACTIVE_WORKSPACE_COOKIE} from "@/lib/workspace-context";
+import {isSupportedTwoDecimalCurrency, isValidTimeZone} from "@/lib/organization-settings";
 
 const createOrganizationSchema = z.object({
   name: z.string().trim().min(2).max(80),
   locale: z.enum(["en", "ru"]).default("en"),
-  currency: z.string().regex(/^[A-Z]{3}$/).default("USD"),
-  timezone: z.string().min(1).max(64).default("UTC")
+  currency: z.string().refine(isSupportedTwoDecimalCurrency, "Unsupported currency or minor-unit precision").default("USD"),
+  timezone: z.string().refine(isValidTimeZone, "Invalid IANA time zone").default("UTC")
 });
 
 export async function createOrganization(input: unknown) {
