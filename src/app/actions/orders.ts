@@ -66,10 +66,10 @@ export async function updateOrderStatus(formData:FormData) {
   const id=String(formData.get("id")??""),statusValue=String(formData.get("status")??"");
   if(!id||!statuses.includes(statusValue as (typeof statuses)[number])) back(locale,"invalid");
   const status=statusValue as OrderStatus;
-  await prisma.$transaction(async tx=>{
+  const result = await prisma.$transaction(async tx=>{
     const current=await tx.order.findFirst({where:{id,organizationId:workspace.organization.id},select:{status:true}});
-    if(!current) return;
-    if (!canTransitionOrderStatus(current.status, status)) return;
+    if(!current) return "notfound" as const;
+    if (!canTransitionOrderStatus(current.status, status)) return "transition" as const;
     const updated = await tx.order.updateMany({
       where: {id, organizationId: workspace.organization.id, status: current.status},
       data: {status}
