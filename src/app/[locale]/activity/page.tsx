@@ -47,3 +47,4 @@ export default async function ActivityPage({searchParams}:{searchParams:Promise<
       </div>
     </div>
   </section></>;
+}
