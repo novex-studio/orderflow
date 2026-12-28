@@ -25,6 +25,7 @@ export async function createInvitation(input: unknown, localeValue: string, orga
   const locale = localeValue === "ru" ? "ru" : "en";
   const workspace = await getWorkspaceForOrganization(organizationId, "ADMIN");
   if (!workspace) return {ok: false as const, error: "FORBIDDEN"};
+  if (!isEmailConfigured()) return {ok: false as const, error: "EMAIL_NOT_CONFIGURED"};
   const parsed = inviteSchema.safeParse(input);
   if (!parsed.success) return {ok: false as const, error: "INVALID_INPUT"};
   if (!canInviteRole(workspace.membership.role, parsed.data.role)) {
@@ -153,6 +154,9 @@ export async function removeMember(formData: FormData) {
     await tx.notification.deleteMany({where: {organizationId: workspace.organization.id, recipientMembershipId: id}});
     const result = await tx.membership.deleteMany({where: {id, organizationId: workspace.organization.id, role: target.role}});
     if (result.count !== 1) throw new Error("MEMBERSHIP_CHANGED");
+    await tx.invitation.deleteMany({
+      where: {organizationId: workspace.organization.id, invitedByUserId: target.userId, acceptedAt: null}
+    });
     await tx.auditLog.create({data: {
       organizationId: workspace.organization.id, actorUserId: workspace.session.user.id,
       actorName: workspace.session.user.name, actorEmail: workspace.session.user.email,
@@ -184,6 +188,13 @@ export async function acceptInvitation(token: string) {
   if (decision !== "ACCEPT") return {ok: false as const, error: decision};
   try {
     await prisma.$transaction(async tx => {
+      const inviter = await tx.membership.findFirst({
+        where: {organizationId: invitation.organizationId, userId: invitation.invitedByUserId}
+      });
+      if (!inviter || !hasMinimumRole(inviter.role, "ADMIN") || !canInviteRole(inviter.role, invitation.role)) {
+        await tx.invitation.deleteMany({where: {id: invitation.id, tokenHash, acceptedAt: null}});
+        throw new Error("INVITER_NO_LONGER_AUTHORIZED");
+      }
       const claimed = await tx.invitation.updateMany({where: {id: invitation.id, tokenHash, acceptedAt: null, expiresAt: {gt: new Date()}}, data: {acceptedAt: new Date(), acceptedByUserId: session.user.id}});
       if (claimed.count !== 1) throw new Error("INVITATION_USED");
       await tx.membership.create({data: {organizationId: invitation.organizationId, userId: session.user.id, role: invitation.role}});
@@ -195,6 +206,7 @@ export async function acceptInvitation(token: string) {
       }});
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "INVITER_NO_LONGER_AUTHORIZED") return {ok: false as const, error: "EXPIRED"};
     if (error instanceof Error && error.message === "INVITATION_USED") {
       return {ok: false as const, error: "ALREADY_USED"};
     }
