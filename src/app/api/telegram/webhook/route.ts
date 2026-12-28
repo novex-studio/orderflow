@@ -2,7 +2,7 @@ import {NextRequest, NextResponse} from "next/server";
 import {createHash, randomUUID} from "node:crypto";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
-import {calculateTelegramLineTotal, parseTelegramBuyArguments} from "@/lib/telegram-order";
+import {calculateTelegramLineTotal, isValidTelegramUpdateId, parseTelegramBuyArguments} from "@/lib/telegram-order";
 
 export const runtime = "nodejs";
 
@@ -226,6 +226,9 @@ export async function POST(request: NextRequest) {
         await reply(chatId, "Usage: /buy NUMBER [QTY]\nExample: /buy 2 3\nSend /catalog to see product numbers.");
         return NextResponse.json({ok: true});
       }
+      if (!isValidTelegramUpdateId(update.update_id)) {
+        return NextResponse.json({error: "Missing or invalid Telegram update ID"}, {status: 400});
+      }
       const {productNumber, quantity} = selection;
       const product = products[productNumber - 1];
       const totalAmount = calculateTelegramLineTotal(product.priceAmount, quantity);
@@ -235,7 +238,7 @@ export async function POST(request: NextRequest) {
       }
 
       const orderNumber = `ORD-${randomUUID().slice(0, 8).toUpperCase()}`;
-      const updateId = Number.isSafeInteger(update.update_id) ? String(update.update_id) : null;
+      const updateId = String(update.update_id);
       let createdOrder: {id: string; orderNumber: string};
       try {
         createdOrder = await prisma.$transaction(async tx => {
