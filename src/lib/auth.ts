@@ -4,6 +4,7 @@ import {prismaAdapter} from "better-auth/adapters/prisma";
 import {nextCookies} from "better-auth/next-js";
 import {prisma} from "@/lib/prisma";
 import {isEmailConfigured, sendEmail} from "@/lib/email";
+import {authSecondaryStorage} from "@/lib/auth-secondary-storage";
 
 const isConfigured = Boolean(process.env.BETTER_AUTH_SECRET);
 const emailConfigured = isEmailConfigured();
@@ -13,6 +14,7 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
   secret: process.env.BETTER_AUTH_SECRET || "orderflow-local-development-secret-change-before-deploy",
   database: prismaAdapter(prisma, {provider: "postgresql"}),
+  ...(authSecondaryStorage ? {secondaryStorage: authSecondaryStorage} : {}),
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 10,
@@ -40,6 +42,7 @@ export const auth = betterAuth({
     enabled: true,
     window: 60,
     max: 100,
+    storage: authSecondaryStorage ? "secondary-storage" : "memory",
     customRules: {
       "/sign-in/email": {window: 60, max: 5},
       "/sign-up/email": {window: 3600, max: 5},
@@ -62,7 +65,8 @@ export const auth = betterAuth({
   },
   session: {
     expiresIn: 60 * 60 * 24 * 14,
-    updateAge: 60 * 60 * 24
+    updateAge: 60 * 60 * 24,
+    ...(authSecondaryStorage ? {storeSessionInDatabase: true} : {})
   },
   trustedOrigins: process.env.BETTER_AUTH_TRUSTED_ORIGINS
     ? process.env.BETTER_AUTH_TRUSTED_ORIGINS.split(",").map((origin) => origin.trim())
