@@ -245,7 +245,7 @@ export async function POST(request: NextRequest) {
       const {productId, quantity} = selection;
       const product = await prisma.product.findFirst({
         where: {id: productId, organizationId: identity.organizationId, active: true},
-        select: {id: true, name: true, priceAmount: true, currency: true}
+        select: {id: true, name: true, sku: true, priceAmount: true, currency: true}
       });
       if (!product) {
         await reply(chatId, "This product is no longer available. Send /catalog to get the current product list.");
@@ -274,6 +274,7 @@ export async function POST(request: NextRequest) {
               items: {create: [{
                 productId: product.id,
                 nameSnapshot: product.name,
+                skuSnapshot: product.sku,
                 unitPriceAmount: product.priceAmount,
                 quantity,
                 lineTotalAmount: totalAmount
@@ -355,7 +356,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (normalized === "/help") {
-      await reply(chatId, "Commands:\n/catalog — browse the connected company's active catalog\n/buy NUMBER [QTY] — place an order\n/start — connect using a company link\n/link CODE — connect staff alerts from the Team page");
+      await reply(chatId, "Commands:\n/catalog — browse the connected company's active catalog\n/buy PRODUCT_ID [QTY] — place an order\n/start — connect using a company link\n/link CODE — connect staff alerts from the Team page");
       return NextResponse.json({ok: true});
     }
 
