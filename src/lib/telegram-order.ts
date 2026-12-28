@@ -17,3 +17,7 @@ export function calculateTelegramLineTotal(priceAmount: number, quantity: number
   const total = priceAmount * quantity;
   return Number.isSafeInteger(total) ? total : null;
 }
+
+export function isValidTelegramUpdateId(value: unknown): value is number {
+  return Number.isSafeInteger(value) && typeof value === "number" && value >= 0;
+}
