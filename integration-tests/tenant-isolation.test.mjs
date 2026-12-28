@@ -79,6 +79,36 @@ test("PostgreSQL enforces tenant boundaries on composite relations", async () =>
       where: {organizationId: orgB.id, sku: `SKU-${suffix}`}
     });
     assert.equal(sameSkuInOtherTenant?.id, productB.id);
+
+    const telegramUpdateId = `telegram-update-${suffix}`;
+    await prisma.orderEvent.create({
+      data: {
+        organizationId: orgA.id,
+        orderId: orderA.id,
+        type: "ORDER_CREATED",
+        telegramUpdateId
+      }
+    });
+
+    await assert.rejects(
+      prisma.orderEvent.create({
+        data: {
+          organizationId: orgA.id,
+          orderId: orderA.id,
+          type: "ORDER_CREATED",
+          telegramUpdateId
+        }
+      }),
+      (error) => error?.code === "P2002"
+    );
+
+    // Non-Telegram events may omit the id; PostgreSQL unique indexes allow multiple NULLs.
+    await prisma.orderEvent.createMany({
+      data: [
+        {organizationId: orgA.id, orderId: orderA.id, type: "STATUS_CHANGED"},
+        {organizationId: orgA.id, orderId: orderA.id, type: "NOTE_ADDED"}
+      ]
+    });
   } finally {
     await prisma.organization.deleteMany({
       where: {id: {in: [orgA.id, orgB.id]}}
