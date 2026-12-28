@@ -14,6 +14,7 @@ import {canChangeMemberRole, canInviteRole, canRemoveMember} from "@/lib/team-po
 import {hasMinimumRole} from "@/lib/access-control";
 import {evaluateInvitationAcceptance} from "@/lib/invitation-policy";
 import {ACTIVE_WORKSPACE_COOKIE} from "@/lib/workspace-context";
+import {consumeRateLimit} from "@/lib/action-rate-limit";
 
 const inviteSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -31,6 +32,9 @@ export async function createInvitation(input: unknown, localeValue: string, orga
   if (!canInviteRole(workspace.membership.role, parsed.data.role)) {
     return {ok: false as const, error: "ROLE_FORBIDDEN"};
   }
+  const allowedByUser = await consumeRateLimit(`invite:user:${workspace.session.user.id}`, 5, 3600);
+  const allowedByWorkspace = await consumeRateLimit(`invite:workspace:${workspace.organization.id}`, 30, 3600);
+  if (!allowedByUser || !allowedByWorkspace) return {ok: false as const, error: "RATE_LIMITED"};
   const email = parsed.data.email.toLowerCase();
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
