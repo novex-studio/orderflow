@@ -37,13 +37,13 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Orders with up to 30 distinct product lines, server-calculated totals, status updates, event history and idempotent form submissions.
 - Orders, products and customers use 50-row pagination while preserving active search and filter parameters.
 - Role permissions: Viewer read-only; Manager create/update; Admin and Owner may also delete.
-- Live dashboard and analytics, including completed order value (not payment revenue) and tenant-scoped CSV export.
+- Live dashboard and analytics, including completed order value grouped by the actual completion timestamp (not order creation date or payment revenue), and tenant-scoped CSV export with created/completed timestamps.
 - CSV export escapes quotes and neutralizes spreadsheet formula prefixes, including values preceded by whitespace.
 - In-app notifications for Owners, Admins and Managers when a new order is placed.
 - Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry); sensitive team mutations re-check the actor's current membership role inside the database transaction, and reissued invitations invalidate their previous tokens.
 - Accepting a workspace invitation switches the active workspace to the newly joined organization.
 - Workspace invitations are disabled until Resend is configured; once configured, invitations are delivered by email and require a verified account email before acceptance.
-- Workspace activity timeline combining order events and audit records for invitations, membership and catalog changes; deleting an order preserves a tenant-scoped audit snapshot even though its order events are removed.
+- Paginated workspace activity timeline combining order events and audit records for invitations, membership and catalog changes; deleting an order preserves a tenant-scoped audit snapshot even though its order events are removed.
 - Shared Telegram webhook with organization-specific `shop_<slug>` links, tenant-scoped Telegram identity registration, paginated active catalog browsing (`/catalog [PAGE]`) with stable product IDs, and customer order placement with `/buy PRODUCT_ID [QTY]`.
 - Telegram-created orders use server-side product prices, tenant-scoped order records, order-event history and in-app notifications for workspace Owners, Admins and Managers. Each Telegram buyer is linked to a workspace customer record by Telegram user ID; the username is refreshed when available.
 - Telegram webhook update IDs are stored uniquely on order events to prevent duplicate orders when Telegram retries a delivery; order confirmations are sent after the database transaction.
@@ -55,9 +55,9 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Complete audit coverage for every sensitive business operation.
 - Automated unit tests cover role hierarchy, money parsing, invitation policies, CSV formula-injection handling and Telegram order command validation. PostgreSQL integration tests verify tenant-scoped reads, composite foreign-key isolation for products, categories, customers, orders and order items, and uniqueness of Telegram webhook update IDs in CI.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
-- Test the Telegram ordering flow on the latest Preview deployment; the additive nullable unique webhook update ID field has already been applied to the connected Neon database. The additive Telegram customer identity migration is committed but has not been applied to Neon. Staff can link their Telegram account from the Team page using a one-time `/link CODE` command.
+- Test the Telegram ordering flow on the latest Preview deployment; the additive nullable unique webhook update ID field has already been applied to the connected Neon database. The additive Telegram customer identity and order-completion timestamp migrations are committed but have not been applied to Neon. Staff can link their Telegram account from the Team page using a one-time `/link CODE` command.
 
-- Activity timeline pagination, advanced filtering and broader accessibility checks.
+- Advanced filtering and broader accessibility checks.
 - Production monitoring, operational alerts and security review.
 
 The current app is a working development/preview build, not a production-hardened service. Resend and Upstash Redis are not yet configured for production. The shared Telegram bot and webhook are configured on Preview; production environment configuration still needs verification. Telegram order attempts are rate-limited per user and workspace. No payment processing is implemented; completed order value must not be described as paid revenue.
