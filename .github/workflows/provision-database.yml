@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: "Type PUSH to apply prisma/schema.prisma to the Neon database"
+        description: "Type PUSH to apply the reviewed additive Telegram idempotency SQL migration to Neon"
         required: true
         type: string
 
