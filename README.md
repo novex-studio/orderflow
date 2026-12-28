@@ -45,7 +45,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Email verification and password reset.
 - Rate limiting and abuse protection for authentication, invitations and public webhooks.
 - Complete audit coverage for every sensitive business operation.
-- Automated unit, integration, tenant-isolation and security tests.
+- Initial automated unit tests cover role hierarchy, money parsing and invitation-token format; database integration, tenant-isolation and end-to-end security tests remain required.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
 - Telegram order placement and outbound Telegram notifications.
 - Email delivery for workspace invitations.
@@ -90,7 +90,7 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 
 ## Roadmap
 
-1. Complete automated tenant-isolation, authorization and business-logic tests.
+1. Expand automated tests to cover tenant isolation, authorization and database business logic.
 2. Add email verification, password reset and invitation email delivery.
 3. Add abuse protection, rate limits and production security hardening.
 4. Implement Telegram order placement and outbound notifications.
