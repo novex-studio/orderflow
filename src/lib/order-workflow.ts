@@ -12,3 +12,7 @@ const allowedTransitions: Record<OrderWorkflowStatus, readonly OrderWorkflowStat
 export function canTransitionOrderStatus(from: OrderWorkflowStatus, to: OrderWorkflowStatus): boolean {
   return allowedTransitions[from].includes(to);
 }
+
+export function canDeleteOrder(status: OrderWorkflowStatus): boolean {
+  return status === "DRAFT" || status === "CANCELLED";
+}
