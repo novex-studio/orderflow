@@ -1,9 +1,14 @@
 import Link from "next/link";
+import {redirect} from "next/navigation";
+import {headers} from "next/headers";
+import {auth} from "@/lib/auth";
 import {CreateWorkspaceForm} from "@/components/create-workspace-form";
 
 export default async function NewWorkspacePage({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
   const ru = locale === "ru";
+  const session = await auth.api.getSession({headers: await headers()});
+  if (!session) redirect(`/${locale}/register`);
   return (
     <div className="mx-auto max-w-md pt-8">
       <p className="mb-2 text-[10px] font-semibold uppercase tracking-[.18em] text-accent">ORDERFLOW</p>
