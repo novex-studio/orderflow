@@ -4,6 +4,7 @@ import {LayoutDashboard, ShoppingBag, Package, Users, ChartNoAxesCombined, Setti
 import {Link} from "@/i18n/navigation";
 import {LanguageSwitcher} from "./language-switcher";
 import {WorkspaceSwitcher} from "./workspace-switcher";
+import {SignOutButton} from "./sign-out-button";
 import {getWorkspaceContext} from "@/lib/workspace-context";
 
 const items = [
@@ -61,6 +62,7 @@ export async function AppShell({children}: {children: ReactNode}) {
             <button className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs text-zinc-500 transition hover:text-white sm:flex"><Search size={14}/>{t("common.search")}<kbd className="ml-5 rounded border border-line px-1.5 py-0.5 text-[10px]">⌘ K</kbd></button>
             {workspaceSwitcher}
             <Link href="/notifications" aria-label={t("common.notifications")} className="rounded-lg border border-line p-2 text-zinc-400 hover:text-white"><Bell size={16}/></Link>
+            {workspaceContext?.session && <SignOutButton locale={locale}/>}
             {!workspaceContext?.session && <>
               <Link href="/login" className="hidden rounded-lg border border-line px-3 py-2 text-xs text-zinc-300 transition hover:border-accent/50 hover:text-white sm:inline-flex">{t("common.signIn")}</Link>
               <Link href="/register" className="hidden rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white transition hover:bg-accent/90 sm:inline-flex">{t("common.getStarted")}</Link>
