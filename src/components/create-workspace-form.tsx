@@ -1,17 +1,49 @@
 "use client";
 
-import {FormEvent, useState, useTransition} from "react";
+import {FormEvent, useEffect, useState, useTransition} from "react";
 import {useRouter} from "next/navigation";
 import {createOrganization} from "@/app/actions/organizations";
+
+const COMMON_TIME_ZONES = [
+  "UTC",
+  "Europe/Vienna",
+  "Europe/Berlin",
+  "Europe/Paris",
+  "Europe/London",
+  "Europe/Moscow",
+  "Europe/Tallinn",
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "Asia/Dubai",
+  "Asia/Kolkata",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Australia/Sydney"
+];
 
 export function CreateWorkspaceForm({locale}: {locale: string}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [timezone, setTimezone] = useState("UTC");
+  const [detectedTimeZone, setDetectedTimeZone] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const ru = locale === "ru";
+
+  useEffect(() => {
+    try {
+      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (detected) {
+        setDetectedTimeZone(detected);
+        setTimezone(detected);
+      }
+    } catch {
+      // Keep UTC when the browser does not expose an IANA time zone.
+    }
+  }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,12 +79,8 @@ export function CreateWorkspaceForm({locale}: {locale: string}) {
       <label className="block text-xs text-zinc-400">
         {ru ? "Часовой пояс" : "Time zone"}
         <select value={timezone} onChange={(event) => setTimezone(event.target.value)} className="mt-2 w-full rounded-xl border border-line bg-[#111114] px-3 py-3 text-sm text-white outline-none focus:border-accent">
-          <option value="UTC">UTC</option>
-          <option value="Europe/Tallinn">Europe/Tallinn</option>
-          <option value="Europe/London">Europe/London</option>
-          <option value="Europe/Moscow">Europe/Moscow</option>
-          <option value="America/New_York">America/New_York</option>
-          <option value="America/Los_Angeles">America/Los_Angeles</option>
+          {detectedTimeZone && !COMMON_TIME_ZONES.includes(detectedTimeZone) && <option value={detectedTimeZone}>{detectedTimeZone} — {ru ? "определён автоматически" : "detected automatically"}</option>}
+          {COMMON_TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone}{zone === detectedTimeZone ? (ru ? " — ваш часовой пояс" : " — your time zone") : ""}</option>)}
         </select>
       </label>
       {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
