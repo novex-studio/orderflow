@@ -12,6 +12,7 @@ import {writeAuditLog} from "@/lib/audit";
 import {isEmailConfigured, sendEmail} from "@/lib/email";
 import {isValidInvitationToken} from "@/lib/invitation-token";
 import {canChangeMemberRole, canInviteRole, canRemoveMember} from "@/lib/team-policy";
+import {hasMinimumRole} from "@/lib/access-control";
 import {evaluateInvitationAcceptance} from "@/lib/invitation-policy";
 import {ACTIVE_WORKSPACE_COOKIE} from "@/lib/workspace-context";
 
@@ -81,20 +82,35 @@ export async function updateMemberRole(formData: FormData) {
   const roleValue = String(formData.get("role") ?? "");
   if (!id || !["ADMIN", "MANAGER", "VIEWER"].includes(roleValue)) return;
   const role = roleValue as "ADMIN" | "MANAGER" | "VIEWER";
-  const target = await prisma.membership.findFirst({where: {id, organizationId: workspace.organization.id}, include: {user: true}});
-  if (!target || !canChangeMemberRole(workspace.membership.role, workspace.membership.id, target.role, target.id, role)) return;
-  const changed = await prisma.membership.updateMany({
-    where: {id, organizationId: workspace.organization.id, role: target.role},
-    data: {role}
+  const changed = await prisma.$transaction(async tx => {
+    const actor = await tx.membership.findFirst({
+      where: {id: workspace.membership.id, organizationId: workspace.organization.id, userId: workspace.session.user.id}
+    });
+    const target = await tx.membership.findFirst({
+      where: {id, organizationId: workspace.organization.id},
+      include: {user: true}
+    });
+    if (!actor || !target || !hasMinimumRole(actor.role, "ADMIN")) return false;
+    if (!canChangeMemberRole(actor.role, actor.id, target.role, target.id, role)) return false;
+    const updated = await tx.membership.updateMany({
+      where: {id, organizationId: workspace.organization.id, role: target.role},
+      data: {role}
+    });
+    if (updated.count !== 1) return false;
+    await tx.auditLog.create({data: {
+      organizationId: workspace.organization.id,
+      actorUserId: workspace.session.user.id,
+      actorName: workspace.session.user.name,
+      actorEmail: workspace.session.user.email,
+      action: "MEMBER_ROLE_CHANGED",
+      entityType: "MEMBERSHIP",
+      entityId: id,
+      summary: `Changed ${target.user.email} role from ${target.role} to ${role}`,
+      metadata: {from: target.role, to: role}
+    }});
+    return true;
   });
-  if (changed.count !== 1) return;
-  await writeAuditLog({
-    organizationId: workspace.organization.id,
-    actor: {id: workspace.session.user.id, name: workspace.session.user.name, email: workspace.session.user.email},
-    action: "MEMBER_ROLE_CHANGED", entityType: "MEMBERSHIP", entityId: id,
-    summary: `Changed ${target.user.email} role from ${target.role} to ${role}`,
-    metadata: {from: target.role, to: role}
-  });
+  if (!changed) return;
   revalidatePath(`/${locale}/team`);
 }
 
@@ -104,21 +120,30 @@ export async function removeMember(formData: FormData) {
   if (!workspace) return;
   const id = String(formData.get("membershipId") ?? "");
   if (!id) return;
-  const target = await prisma.membership.findFirst({where: {id, organizationId: workspace.organization.id}, include: {user: true}});
-  if (!target || !canRemoveMember(workspace.membership.role, workspace.membership.id, target.role, target.id)) return;
-  await prisma.$transaction(async tx => {
+  const removed = await prisma.$transaction(async tx => {
+    const actor = await tx.membership.findFirst({
+      where: {id: workspace.membership.id, organizationId: workspace.organization.id, userId: workspace.session.user.id}
+    });
+    const target = await tx.membership.findFirst({
+      where: {id, organizationId: workspace.organization.id},
+      include: {user: true}
+    });
+    if (!actor || !target || !hasMinimumRole(actor.role, "ADMIN")) return false;
+    if (!canRemoveMember(actor.role, actor.id, target.role, target.id)) return false;
     await tx.orderEvent.updateMany({where: {organizationId: workspace.organization.id, actorMembershipId: id}, data: {actorMembershipId: null}});
     await tx.telegramIdentity.deleteMany({where: {organizationId: workspace.organization.id, membershipId: id}});
     await tx.notification.deleteMany({where: {organizationId: workspace.organization.id, recipientMembershipId: id}});
-    const removed = await tx.membership.deleteMany({where: {id, organizationId: workspace.organization.id, role: target.role}});
-    if (removed.count !== 1) throw new Error("MEMBERSHIP_CHANGED");
+    const result = await tx.membership.deleteMany({where: {id, organizationId: workspace.organization.id, role: target.role}});
+    if (result.count !== 1) throw new Error("MEMBERSHIP_CHANGED");
     await tx.auditLog.create({data: {
       organizationId: workspace.organization.id, actorUserId: workspace.session.user.id,
       actorName: workspace.session.user.name, actorEmail: workspace.session.user.email,
       action: "MEMBER_REMOVED", entityType: "MEMBERSHIP", entityId: id,
       summary: `Removed ${target.user.email} from workspace`
     }});
+    return true;
   });
+  if (!removed) return;
   revalidatePath(`/${locale}/team`);
 }
 
