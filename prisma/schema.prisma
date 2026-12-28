@@ -121,12 +121,15 @@ model Customer {
   email          String?
   phone          String?
   notes          String?
+  telegramUserId String?
+  telegramUsername String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   orders         Order[]
 
   @@unique([id, organizationId])
+  @@unique([organizationId, telegramUserId])
   @@index([organizationId, name])
   @@index([organizationId, email])
 }
