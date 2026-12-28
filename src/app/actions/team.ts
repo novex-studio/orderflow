@@ -159,7 +159,25 @@ export async function removeMember(formData: FormData) {
     });
     if (!actor || !target || !hasMinimumRole(actor.role, "ADMIN")) return false;
     if (!canRemoveMember(actor.role, actor.id, target.role, target.id)) return false;
-    await tx.orderEvent.updateMany({where: {organizationId: workspace.organization.id, actorMembershipId: id}, data: {actorMembershipId: null}});
+    const attributedEvents = await tx.orderEvent.findMany({
+      where: {organizationId: workspace.organization.id, actorMembershipId: id},
+      select: {id: true, payload: true}
+    });
+    for (const event of attributedEvents) {
+      const existingPayload = event.payload && typeof event.payload === "object" && !Array.isArray(event.payload)
+        ? event.payload as Prisma.JsonObject
+        : {};
+      await tx.orderEvent.update({
+        where: {id: event.id},
+        data: {
+          actorMembershipId: null,
+          payload: {
+            ...existingPayload,
+            actorSnapshot: {name: target.user.name, email: target.user.email}
+          } as Prisma.InputJsonValue
+        }
+      });
+    }
     await tx.telegramIdentity.deleteMany({where: {organizationId: workspace.organization.id, membershipId: id}});
     await tx.notification.deleteMany({where: {organizationId: workspace.organization.id, recipientMembershipId: id}});
     const result = await tx.membership.deleteMany({where: {id, organizationId: workspace.organization.id, role: target.role}});
