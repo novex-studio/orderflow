@@ -25,7 +25,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Better Auth email/password integration.
 - Prisma persistence models for users, sessions, accounts and verification.
 - Registration and sign-in forms in English and Russian.
-- Email verification and password recovery through Resend when `RESEND_API_KEY` and `EMAIL_FROM` are configured; unverified accounts cannot sign in while verification delivery is enabled. Password-reset links expire after one hour and successful resets revoke active sessions.
+- Email verification and password recovery through Resend when `RESEND_API_KEY` and `EMAIL_FROM` are configured; unverified accounts cannot sign in while verification delivery is enabled. The sign-in page offers a generic resend-verification action. Password-reset links expire after one hour and successful resets revoke active sessions.
 - Server-side membership and role-checking helpers.
 - Organization creation with the creator assigned the Owner role.
 - Active workspace selector backed by an HTTP-only cookie and server-side membership validation.
