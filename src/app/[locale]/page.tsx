@@ -21,9 +21,9 @@ export default async function DashboardPage() {
     prisma.order.count({where:{organizationId,createdAt:{gte:monthStart}}}),
     prisma.order.count({where:{organizationId,status:"COMPLETED",completedAt:{gte:monthStart}}}),
     prisma.customer.count({where:{organizationId}}),
-    prisma.order.aggregate({where:{organizationId,status:"COMPLETED",createdAt:{gte:monthStart}},_sum:{totalAmount:true}}),
+    prisma.order.aggregate({where:{organizationId,status:"COMPLETED",completedAt:{gte:monthStart}},_sum:{totalAmount:true}}),
     prisma.order.findMany({where:{organizationId},include:{customer:true},orderBy:{createdAt:"desc"},take:6}),
-    prisma.orderItem.findMany({where:{organizationId,order:{status:"COMPLETED",createdAt:{gte:monthStart}}},select:{nameSnapshot:true,lineTotalAmount:true,createdAt:true}})
+    prisma.orderItem.findMany({where:{organizationId,order:{status:"COMPLETED",completedAt:{gte:monthStart}}},select:{nameSnapshot:true,lineTotalAmount:true,order:{select:{completedAt:true}}}})
   ]);
   const completionRate = totalOrders ? Math.round(completedOrders / totalOrders * 1000) / 10 : 0;
   const topMap = new Map<string,number>();
@@ -32,7 +32,7 @@ export default async function DashboardPage() {
   const maxProductValue = Math.max(1,...topProducts.map(([,amount])=>amount));
   const weeklyTotals = [0,0,0,0];
   for (const item of completedItems) {
-    const week = Math.min(3,Math.floor((item.createdAt.getDate()-1)/7));
+    const week = Math.min(3,Math.floor(((item.order.completedAt?.getDate() ?? 1)-1)/7));
     weeklyTotals[week] += item.lineTotalAmount;
   }
   const maxWeek = Math.max(1,...weeklyTotals);
