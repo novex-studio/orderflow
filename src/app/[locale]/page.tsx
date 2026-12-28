@@ -1,4 +1,5 @@
 import {getLocale, getTranslations} from "next-intl/server";
+import {redirect} from "next/navigation";
 import {ShoppingCart, Users, Wallet, CheckCircle2, Package, Plus} from "lucide-react";
 import {PageHeading} from "@/components/page-heading";
 import {Link} from "@/i18n/navigation";
@@ -6,8 +7,9 @@ import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, formatMoney} from "@/lib/workspace-access";
 
 export default async function DashboardPage() {
-  const [t, locale, workspace] = await Promise.all([getTranslations(), getLocale(), getActiveWorkspace("VIEWER")]);
+  const [t, locale, workspace, workspaceContext] = await Promise.all([getTranslations(), getLocale(), getActiveWorkspace("VIEWER"), import("@/lib/workspace-context").then(({getWorkspaceContext}) => getWorkspaceContext())]);
   const ru = locale === "ru";
+  if (!workspaceContext?.session) redirect(`/${locale}/register`);
   if (!workspace) return <div><PageHeading eyebrow={t("dashboard.eyebrow")} title={t("dashboard.title")} subtitle={t("dashboard.subtitle")}/><section className="surface rounded-2xl p-8 text-center"><h2 className="text-base font-semibold">{ru ? "Создайте рабочее пространство" : "Create your workspace"}</h2><p className="mt-2 text-sm text-zinc-500">{ru ? "После этого здесь появятся реальные показатели, товары и заказы вашей компании." : "Your real business metrics, products and orders will appear here."}</p><Link href="/workspaces/new" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white"><Plus size={15}/>{ru ? "Создать компанию" : "Create workspace"}</Link></section></div>;
 
   const organizationId = workspace.organization.id;
