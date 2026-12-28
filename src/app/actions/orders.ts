@@ -6,7 +6,7 @@ import {redirect} from "next/navigation";
 import {z} from "zod";
 import {OrderStatus, Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
-import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
+import {getWorkspaceForOrganization, getLocaleValue} from "@/lib/workspace-access";
 import {canTransitionOrderStatus} from "@/lib/order-workflow";
 
 const orderSchema = z.object({
@@ -20,7 +20,7 @@ function back(locale: string, error?: string): never { redirect(`/${locale}/orde
 
 export async function createOrder(formData: FormData) {
   const locale=getLocaleValue(formData.get("locale"));
-  const workspace=await getActiveWorkspace("MANAGER");
+  const workspace=await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "MANAGER");
   if(!workspace) back(locale,"forbidden");
   let rawItems:unknown;
   try { rawItems=JSON.parse(String(formData.get("items")??"[]")); } catch { back(locale,"invalid"); }
@@ -60,7 +60,7 @@ export async function createOrder(formData: FormData) {
 
 export async function updateOrderStatus(formData:FormData) {
   const locale=getLocaleValue(formData.get("locale"));
-  const workspace=await getActiveWorkspace("MANAGER");
+  const workspace=await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "MANAGER");
   if(!workspace) back(locale,"forbidden");
   const id=String(formData.get("id")??""),statusValue=String(formData.get("status")??"");
   if(!id||!statuses.includes(statusValue as (typeof statuses)[number])) back(locale,"invalid");
@@ -81,7 +81,7 @@ export async function updateOrderStatus(formData:FormData) {
 
 export async function deleteOrder(formData:FormData) {
   const locale=getLocaleValue(formData.get("locale"));
-  const workspace=await getActiveWorkspace("ADMIN");
+  const workspace=await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "ADMIN");
   if(!workspace) back(locale,"forbidden");
   const id=String(formData.get("id")??"");
   if(!id) back(locale,"invalid");
