@@ -204,7 +204,7 @@ export async function POST(request: NextRequest) {
 
       if (normalized === "/catalog") {
         const pageText = args[0] ?? "1";
-        if (args.length > 1 || !/^\\d+$/.test(pageText)) {
+        if (args.length > 1 || !/^\d+$/.test(pageText)) {
           await reply(chatId, "Usage: /catalog [PAGE]");
           return NextResponse.json({ok: true});
         }
@@ -232,23 +232,23 @@ export async function POST(request: NextRequest) {
         });
         const lines = products.map(product => {
           const price = formatPrice(product.priceAmount, product.currency, identity.organization.locale);
-          return `${product.name} — ${price}\\nID: ${product.id}${product.description ? `\\n   ${product.description.slice(0, 120)}` : ""}`;
+          return `${product.name} — ${price}\nID: ${product.id}${product.description ? `\n   ${product.description.slice(0, 120)}` : ""}`;
         });
         const navigation = [
           page > 1 ? `Previous: /catalog ${page - 1}` : null,
           page < totalPages ? `Next: /catalog ${page + 1}` : null
-        ].filter(Boolean).join("\\n");
-        const header = `${identity.organization.name} — catalog (${page}/${totalPages})\\nOrder with: /buy PRODUCT_ID [QTY]\\n\\n`;
+        ].filter(Boolean).join("\n");
+        const header = `${identity.organization.name} — catalog (${page}/${totalPages})\nOrder with: /buy PRODUCT_ID [QTY]\n\n`;
         const chunks: string[] = [];
         let chunk = header;
         for (const line of lines) {
-          if ((chunk + line + "\\n").length > 3500) {
+          if ((chunk + line + "\n").length > 3500) {
             chunks.push(chunk);
             chunk = "";
           }
-          chunk += line + "\\n";
+          chunk += line + "\n";
         }
-        if (navigation) chunk += `\\n${navigation}`;
+        if (navigation) chunk += `\n${navigation}`;
         if (chunk) chunks.push(chunk);
         for (const part of chunks) await reply(chatId, part);
         return NextResponse.json({ok: true});
