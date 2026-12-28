@@ -3,7 +3,7 @@
 import {createHash, randomBytes} from "node:crypto";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
-import {MembershipRole} from "@prisma/client";
+import {MembershipRole, Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
 import {getCurrentSession} from "@/lib/tenant";
@@ -107,6 +107,7 @@ export async function acceptInvitation(token: string) {
   const tokenHash = hashToken(token);
   const invitation = await prisma.invitation.findUnique({where: {tokenHash}, include: {organization: true}});
   if (!invitation || invitation.acceptedAt || invitation.expiresAt <= new Date()) return {ok: false as const, error: "EXPIRED"};
+  if (!session.user.emailVerified) return {ok: false as const, error: "EMAIL_NOT_VERIFIED"};
   if (invitation.email.toLowerCase() !== session.user.email.toLowerCase()) return {ok: false as const, error: "EMAIL_MISMATCH"};
   const existing = await prisma.membership.findUnique({where: {organizationId_userId: {organizationId: invitation.organizationId, userId: session.user.id}}});
   if (existing) return {ok: false as const, error: "ALREADY_MEMBER"};
@@ -122,8 +123,14 @@ export async function acceptInvitation(token: string) {
         summary: `${session.user.email} joined as ${invitation.role}`
       }});
     });
-  } catch {
-    return {ok: false as const, error: "ALREADY_USED"};
+  } catch (error) {
+    if (error instanceof Error && error.message === "INVITATION_USED") {
+      return {ok: false as const, error: "ALREADY_USED"};
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return {ok: false as const, error: "ALREADY_MEMBER"};
+    }
+    throw error;
   }
   revalidatePath(`/en/team`);
   revalidatePath(`/ru/team`);
