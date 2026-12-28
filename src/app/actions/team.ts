@@ -225,15 +225,31 @@ export async function revokeInvitation(formData: FormData) {
   const workspace = await getActiveWorkspace("ADMIN");
   if (!workspace) return;
   const id = String(formData.get("invitationId") ?? "");
-  const invitation = await prisma.invitation.findFirst({where: {id, organizationId: workspace.organization.id, acceptedAt: null}});
-  if (!invitation) return;
-  const revoked = await prisma.invitation.deleteMany({where: {id: invitation.id, organizationId: workspace.organization.id, acceptedAt: null}});
-  if (revoked.count !== 1) return;
-  await writeAuditLog({
-    organizationId: workspace.organization.id,
-    actor: {id: workspace.session.user.id, name: workspace.session.user.name, email: workspace.session.user.email},
-    action: "INVITATION_REVOKED", entityType: "INVITATION", entityId: id,
-    summary: `Revoked invitation for ${invitation.email}`
+  const revoked = await prisma.$transaction(async tx => {
+    const actor = await tx.membership.findFirst({
+      where: {id: workspace.membership.id, organizationId: workspace.organization.id, userId: workspace.session.user.id}
+    });
+    if (!actor || !hasMinimumRole(actor.role, "ADMIN")) return false;
+    const invitation = await tx.invitation.findFirst({
+      where: {id, organizationId: workspace.organization.id, acceptedAt: null}
+    });
+    if (!invitation) return false;
+    const result = await tx.invitation.deleteMany({
+      where: {id: invitation.id, organizationId: workspace.organization.id, acceptedAt: null}
+    });
+    if (result.count !== 1) return false;
+    await tx.auditLog.create({data: {
+      organizationId: workspace.organization.id,
+      actorUserId: workspace.session.user.id,
+      actorName: workspace.session.user.name,
+      actorEmail: workspace.session.user.email,
+      action: "INVITATION_REVOKED",
+      entityType: "INVITATION",
+      entityId: id,
+      summary: `Revoked invitation for ${invitation.email}`
+    }});
+    return true;
   });
+  if (!revoked) return;
   revalidatePath(`/${locale}/team`);
 }
