@@ -18,3 +18,15 @@ export async function markNotificationRead(formData:FormData) {
   revalidatePath(`/${locale}/notifications`);
   redirect(`/${locale}/notifications`);
 }
+
+export async function markAllNotificationsRead(formData:FormData) {
+  const locale=getLocaleValue(formData.get("locale"));
+  const workspace=await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "VIEWER");
+  if(!workspace) redirect(`/${locale}/login`);
+  await prisma.notification.updateMany({
+    where:{organizationId:workspace.organization.id,recipientMembershipId:workspace.membership.id,readAt:null},
+    data:{readAt:new Date()}
+  });
+  revalidatePath(`/${locale}/notifications`);
+  redirect(`/${locale}/notifications`);
+}
