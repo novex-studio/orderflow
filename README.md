@@ -42,7 +42,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry); sensitive team mutations re-check the actor's current membership role inside the database transaction, and reissued invitations invalidate their previous tokens.
 - Accepting a workspace invitation switches the active workspace to the newly joined organization.
 - Workspace invitations are sent through Resend when configured; a manual copyable link remains available if delivery is unavailable.
-- Workspace activity timeline combining order events and audit records for invitations, membership and catalog changes.
+- Workspace activity timeline combining order events and audit records for invitations, membership and catalog changes; deleting an order preserves a tenant-scoped audit snapshot even though its order events are removed.
 - Shared Telegram webhook with organization-specific `shop_<slug>` links, tenant-scoped Telegram identity registration, numbered active catalog browsing, and customer order placement with `/buy NUMBER [QTY]`.
 - Telegram-created orders use server-side product prices, tenant-scoped order records, order-event history and in-app notifications for workspace Owners, Admins and Managers.
 - Telegram webhook update IDs are stored uniquely on order events to prevent duplicate orders when Telegram retries a delivery; order confirmations are sent after the database transaction.
