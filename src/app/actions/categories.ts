@@ -6,7 +6,7 @@ import {redirect} from "next/navigation";
 import {z} from "zod";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
-import {getActiveWorkspace,getLocaleValue} from "@/lib/workspace-access";
+import {getWorkspaceForOrganization,getLocaleValue} from "@/lib/workspace-access";
 import {writeAuditLog} from "@/lib/audit";
 
 const schema=z.object({name:z.string().trim().min(2).max(80)});
@@ -15,7 +15,7 @@ function slugify(value:string) {return value.normalize("NFKD").replace(/[\u0300-
 
 export async function createCategory(formData:FormData) {
   const locale=getLocaleValue(formData.get("locale"));
-  const workspace=await getActiveWorkspace("MANAGER");
+  const workspace=await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "MANAGER");
   if(!workspace) back(locale,"forbidden");
   const parsed=schema.safeParse({name:formData.get("name")});
   if(!parsed.success) back(locale,"invalid-category");
@@ -27,7 +27,7 @@ export async function createCategory(formData:FormData) {
 
 export async function deleteCategory(formData:FormData) {
   const locale=getLocaleValue(formData.get("locale"));
-  const workspace=await getActiveWorkspace("ADMIN");
+  const workspace=await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "ADMIN");
   if(!workspace) back(locale,"forbidden");
   const id=String(formData.get("id")??"");
   if(!id) back(locale,"invalid-category");
