@@ -19,10 +19,12 @@ test("rejects malformed or out-of-range order commands", () => {
 test("calculates safe minor-unit totals", () => {
   assert.equal(calculateTelegramLineTotal(1299, 3), 3897);
   assert.equal(calculateTelegramLineTotal(0, 1), 0);
+  assert.equal(calculateTelegramLineTotal(21_474_836, 100), null);
 });
 
 test("rejects unsafe totals and invalid values", () => {
   assert.equal(calculateTelegramLineTotal(Number.MAX_SAFE_INTEGER, 2), null);
+  assert.equal(calculateTelegramLineTotal(21_474_836, 100), null);
   assert.equal(calculateTelegramLineTotal(-1, 1), null);
   assert.equal(calculateTelegramLineTotal(100, 0), null);
 });
