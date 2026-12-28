@@ -83,7 +83,7 @@ export async function updateOrderStatus(formData:FormData) {
     if (!canTransitionOrderStatus(current.status, status)) return "transition" as const;
     const updated = await tx.order.updateMany({
       where: {id, organizationId: workspace.organization.id, status: current.status},
-      data: {status}
+      data: {status, ...(status === "COMPLETED" ? {completedAt: new Date()} : {})}
     });
     if (updated.count !== 1) return "conflict" as const;
     await tx.orderEvent.create({data:{organizationId:workspace.organization.id,orderId:id,actorMembershipId:workspace.membership.id,type:"ORDER_STATUS_CHANGED",payload:{from:current.status,to:status} as Prisma.InputJsonValue}});
