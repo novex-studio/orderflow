@@ -8,6 +8,7 @@ import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
 import {getCurrentSession} from "@/lib/tenant";
 import {writeAuditLog} from "@/lib/audit";
+import {isValidInvitationToken} from "@/lib/invitation-token";
 
 const inviteSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -101,7 +102,7 @@ export async function removeMember(formData: FormData) {
 }
 
 export async function acceptInvitation(token: string) {
-  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return {ok: false as const, error: "INVALID"};
+  if (!isValidInvitationToken(token)) return {ok: false as const, error: "INVALID"};
   const session = await getCurrentSession();
   if (!session) return {ok: false as const, error: "UNAUTHENTICATED"};
   const tokenHash = hashToken(token);
