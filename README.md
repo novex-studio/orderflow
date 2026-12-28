@@ -45,8 +45,8 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 ## Remaining work before production
 
 - Configure a verified Resend sender and add `RESEND_API_KEY` plus `EMAIL_FROM` to Vercel environments; email verification and invitation delivery are implemented but remain disabled until configured.
-- Password reset.
-- Rate limiting and abuse protection for authentication, invitations and public webhooks.
+- Password reset email and one-hour single-use reset links through Resend; active sessions are revoked after a successful reset.
+- Better Auth rate limits on sign-in, sign-up and password-reset endpoints. Current rate-limit storage is process-local memory; distributed rate limiting and abuse protection for invitations and public webhooks remain required before production.
 - Complete audit coverage for every sensitive business operation.
 - Initial automated unit tests cover role hierarchy, money parsing and invitation-token format; database integration, tenant-isolation and end-to-end security tests remain required.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
@@ -73,7 +73,7 @@ The current app is a working development/preview build, not a production-hardene
 2. Install dependencies: `npm install`.
 3. Copy `.env.example` to `.env`.
 4. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`.
-5. Optionally set `RESEND_API_KEY` and a verified `EMAIL_FROM` sender to enable email verification and invitation delivery.
+5. Optionally set `RESEND_API_KEY` and a verified `EMAIL_FROM` sender to enable email verification, invitations and password recovery.
 6. Generate the Prisma client: `npm run db:generate`.
 7. Apply the schema to a development database: `npx prisma db push`.
 8. Start the app: `npm run dev`.
@@ -95,8 +95,8 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 ## Roadmap
 
 1. Expand automated tests to cover tenant isolation, authorization and database business logic.
-2. Configure the Resend sender and add password reset.
-3. Add abuse protection, rate limits and production security hardening.
+2. Configure the Resend sender and verify password recovery end to end.
+3. Add distributed rate limiting and abuse protection for invitations and public webhooks; review production security.
 4. Implement Telegram order placement and outbound notifications.
 5. Establish reviewed Prisma migrations, backups, monitoring and operational runbooks.
 6. Complete audit coverage, pagination and accessibility review.
