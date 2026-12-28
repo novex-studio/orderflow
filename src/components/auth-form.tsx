@@ -19,6 +19,7 @@ export function AuthForm({mode, locale, emailVerificationEnabled = false}: AuthF
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const isRegister = mode === "register";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -57,6 +58,35 @@ export function AuthForm({mode, locale, emailVerificationEnabled = false}: AuthF
 
   const ru = locale === "ru";
 
+  async function resendVerification() {
+    if (!email.trim()) {
+      setError(ru ? "Сначала укажите электронную почту." : "Enter your email address first.");
+      return;
+    }
+    setError("");
+    setNotice("");
+    setResending(true);
+    try {
+      const result = await authClient.sendVerificationEmail({
+        email: email.trim(),
+        callbackURL: `/${locale}`
+      });
+      if (result.error) {
+        setError(ru
+          ? "Не удалось отправить письмо. Проверьте настройки почты или попробуйте позже."
+          : "Could not send the email. Check the email configuration or try again later.");
+        return;
+      }
+      setNotice(ru
+        ? "Если для этого адреса есть неподтверждённый аккаунт, письмо отправлено. Проверьте входящие и папку «Спам»."
+        : "If an unverified account exists for this address, a verification email has been sent. Check your inbox and spam folder.");
+    } catch {
+      setError(ru ? "Не удалось отправить письмо. Попробуйте позже." : "Could not send the email. Please try again later.");
+    } finally {
+      setResending(false);
+    }
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {isRegister && (
@@ -80,6 +110,16 @@ export function AuthForm({mode, locale, emailVerificationEnabled = false}: AuthF
       <button disabled={loading} className="w-full rounded-xl bg-accent py-3 text-sm font-semibold text-white transition hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-50">
         {loading ? (ru ? "Подождите…" : "Please wait…") : isRegister ? (ru ? "Создать аккаунт" : "Create account") : (ru ? "Войти" : "Sign in")}
       </button>
+      {!isRegister && emailVerificationEnabled && (
+        <button
+          type="button"
+          disabled={loading || resending}
+          onClick={resendVerification}
+          className="w-full rounded-xl border border-line py-2.5 text-xs text-zinc-300 transition hover:border-accent/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {resending ? (ru ? "Отправляем…" : "Sending…") : (ru ? "Отправить письмо подтверждения ещё раз" : "Resend verification email")}
+        </button>
+      )}
     </form>
   );
 }
