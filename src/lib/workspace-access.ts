@@ -1,6 +1,5 @@
 import {getWorkspaceContext} from "@/lib/workspace-context";
 import {hasMinimumRole, type WorkspaceRole} from "@/lib/access-control";
-import {parseMinorUnits} from "@/lib/money";
 export {parseMinorUnits} from "@/lib/money";
 
 export async function getActiveWorkspace(minimumRole: WorkspaceRole = "VIEWER") {
