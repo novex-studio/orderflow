@@ -1,3 +1,5 @@
+export const MAX_MINOR_UNITS = 2_147_483_647;
+
 export type TelegramBuySelection = {productNumber: number; quantity: number};
 
 export function parseTelegramBuyArguments(args: readonly string[]): TelegramBuySelection | null {
@@ -15,7 +17,7 @@ export function calculateTelegramLineTotal(priceAmount: number, quantity: number
   if (!Number.isSafeInteger(priceAmount) || priceAmount < 0) return null;
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99) return null;
   const total = priceAmount * quantity;
-  return Number.isSafeInteger(total) ? total : null;
+  return Number.isSafeInteger(total) && total <= MAX_MINOR_UNITS ? total : null;
 }
 
 export function isValidTelegramUpdateId(value: unknown): value is number {
