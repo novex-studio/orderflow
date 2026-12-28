@@ -32,29 +32,49 @@ export async function createInvitation(input: unknown, localeValue: string) {
     return {ok: false as const, error: "ROLE_FORBIDDEN"};
   }
   const email = parsed.data.email.toLowerCase();
-  const existingUser = await prisma.user.findUnique({where: {email}, select: {id: true}});
-  if (existingUser) {
-    const member = await prisma.membership.findUnique({where: {organizationId_userId: {organizationId: workspace.organization.id, userId: existingUser.id}}});
-    if (member) return {ok: false as const, error: "ALREADY_MEMBER"};
-  }
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  const pending = await prisma.invitation.findFirst({
-    where: {organizationId: workspace.organization.id, email, acceptedAt: null, expiresAt: {gt: new Date()}}
+  const result = await prisma.$transaction(async tx => {
+    const actor = await tx.membership.findFirst({
+      where: {id: workspace.membership.id, organizationId: workspace.organization.id, userId: workspace.session.user.id}
+    });
+    if (!actor || !hasMinimumRole(actor.role, "ADMIN") || !canInviteRole(actor.role, parsed.data.role)) {
+      return {error: "FORBIDDEN" as const};
+    }
+    const existingUser = await tx.user.findUnique({where: {email}, select: {id: true}});
+    if (existingUser) {
+      const member = await tx.membership.findUnique({
+        where: {organizationId_userId: {organizationId: workspace.organization.id, userId: existingUser.id}}
+      });
+      if (member) return {error: "ALREADY_MEMBER" as const};
+    }
+    const pending = await tx.invitation.findFirst({
+      where: {organizationId: workspace.organization.id, email, acceptedAt: null, expiresAt: {gt: new Date()}}
+    });
+    const invitation = pending
+      ? await tx.invitation.update({
+          where: {id: pending.id},
+          data: {role: parsed.data.role, tokenHash, expiresAt, invitedByUserId: workspace.session.user.id}
+        })
+      : await tx.invitation.create({
+          data: {organizationId: workspace.organization.id, email, role: parsed.data.role, tokenHash, expiresAt, invitedByUserId: workspace.session.user.id}
+        });
+    await tx.auditLog.create({data: {
+      organizationId: workspace.organization.id,
+      actorUserId: workspace.session.user.id,
+      actorName: workspace.session.user.name,
+      actorEmail: workspace.session.user.email,
+      action: "INVITATION_CREATED",
+      entityType: "INVITATION",
+      entityId: invitation.id,
+      summary: `Invited ${email} as ${parsed.data.role}`,
+      metadata: {role: parsed.data.role}
+    }});
+    return {invitation};
   });
-  const invitation = pending
-    ? await prisma.invitation.update({where: {id: pending.id}, data: {role: parsed.data.role, tokenHash, expiresAt, invitedByUserId: workspace.session.user.id}})
-    : await prisma.invitation.create({data: {organizationId: workspace.organization.id, email, role: parsed.data.role, tokenHash, expiresAt, invitedByUserId: workspace.session.user.id}});
-  await writeAuditLog({
-    organizationId: workspace.organization.id,
-    actor: {id: workspace.session.user.id, name: workspace.session.user.name, email: workspace.session.user.email},
-    action: "INVITATION_CREATED",
-    entityType: "INVITATION",
-    entityId: invitation.id,
-    summary: `Invited ${email} as ${parsed.data.role}`,
-    metadata: {role: parsed.data.role}
-  });
+  if ("error" in result) return {ok: false as const, error: result.error};
+  const invitation = result.invitation;
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000";
   const inviteUrl = `${baseUrl.replace(/\/$/, "")}/${locale}/invite/${token}`;
   let emailSent = false;
