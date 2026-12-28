@@ -1,0 +1,54 @@
+name: Provision database schema
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type PUSH to apply the reviewed additive OrderFlow SQL migrations to Neon"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  push-schema:
+    if: ${{ inputs.confirm == 'PUSH' }}
+    runs-on: ubuntu-latest
+    environment: database-migrations
+    steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+
+      - name: Apply additive Telegram idempotency migration
+        run: npx prisma db execute --file prisma/migrations/20261228_add_telegram_update_id/migration.sql --schema prisma/schema.prisma
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+
+      - name: Apply additive Telegram customer identity migration
+        run: npx prisma db execute --file prisma/migrations/20261228_add_telegram_customer_identity/migration.sql --schema prisma/schema.prisma
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+
+      - name: Apply additive order completion timestamp migration
+        run: npx prisma db execute --file prisma/migrations/20261228_add_order_completed_at/migration.sql --schema prisma/schema.prisma
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
