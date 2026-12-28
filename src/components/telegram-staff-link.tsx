@@ -32,7 +32,7 @@ export function TelegramStaffLink({locale, organizationId}: {locale: string; org
     </button>
     {error && <p role="alert" className="mt-3 text-xs text-red-300">{error}</p>}
     {command && <div className="mt-3 rounded-xl border border-line bg-black/20 p-3">
-      <p className="text-xs text-zinc-400">{ru ? "Откройте @orderflow11_bot и отправьте ему эту команду:" : "Open @orderflow11_bot and send this command:"}</p>
+      <p className="text-xs text-zinc-400">{ru ? "Откройте Telegram-бот OrderFlow и отправьте ему эту команду:" : "Open the OrderFlow Telegram bot and send this command:"}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <code className="min-w-0 flex-1 break-all text-xs text-emerald-300">{command}</code>
         <button type="button" onClick={() => navigator.clipboard.writeText(command)} className="rounded-lg border border-line px-3 py-2 text-xs hover:text-white">{ru ? "Копировать" : "Copy"}</button>
