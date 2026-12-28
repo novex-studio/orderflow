@@ -11,6 +11,7 @@ import {writeAuditLog} from "@/lib/audit";
 import {isEmailConfigured, sendEmail} from "@/lib/email";
 import {isValidInvitationToken} from "@/lib/invitation-token";
 import {canChangeMemberRole, canInviteRole, canRemoveMember} from "@/lib/team-policy";
+import {evaluateInvitationAcceptance} from "@/lib/invitation-policy";
 
 const inviteSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -125,11 +126,17 @@ export async function acceptInvitation(token: string) {
   if (!session) return {ok: false as const, error: "UNAUTHENTICATED"};
   const tokenHash = hashToken(token);
   const invitation = await prisma.invitation.findUnique({where: {tokenHash}, include: {organization: true}});
-  if (!invitation || invitation.acceptedAt || invitation.expiresAt <= new Date()) return {ok: false as const, error: "EXPIRED"};
-  if (!session.user.emailVerified) return {ok: false as const, error: "EMAIL_NOT_VERIFIED"};
-  if (invitation.email.toLowerCase() !== session.user.email.toLowerCase()) return {ok: false as const, error: "EMAIL_MISMATCH"};
+  if (!invitation) return {ok: false as const, error: "EXPIRED"};
   const existing = await prisma.membership.findUnique({where: {organizationId_userId: {organizationId: invitation.organizationId, userId: session.user.id}}});
-  if (existing) return {ok: false as const, error: "ALREADY_MEMBER"};
+  const decision = evaluateInvitationAcceptance({
+    acceptedAt: invitation.acceptedAt,
+    expiresAt: invitation.expiresAt,
+    emailVerified: session.user.emailVerified,
+    invitationEmail: invitation.email,
+    sessionEmail: session.user.email,
+    alreadyMember: Boolean(existing)
+  });
+  if (decision !== "ACCEPT") return {ok: false as const, error: decision};
   try {
     await prisma.$transaction(async tx => {
       const claimed = await tx.invitation.updateMany({where: {id: invitation.id, acceptedAt: null, expiresAt: {gt: new Date()}}, data: {acceptedAt: new Date(), acceptedByUserId: session.user.id}});
