@@ -39,7 +39,8 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Live dashboard and analytics, including completed order value (not payment revenue) and tenant-scoped CSV export.
 - CSV export escapes quotes and neutralizes spreadsheet formula prefixes, including values preceded by whitespace.
 - In-app notifications for Owners, Admins and Managers when a new order is placed.
-- Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry).
+- Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry); sensitive team mutations re-check the actor's current membership role inside the database transaction.
+- Accepting a workspace invitation switches the active workspace to the newly joined organization.
 - Workspace invitations are sent through Resend when configured; a manual copyable link remains available if delivery is unavailable.
 - Workspace activity timeline combining order events and audit records for invitations, membership and catalog changes.
 - Shared Telegram webhook with organization-specific `shop_<slug>` links, tenant-scoped Telegram identity registration, numbered active catalog browsing, and customer order placement with `/buy NUMBER [QTY]`.
@@ -51,7 +52,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Configure a verified Resend sender and add `RESEND_API_KEY` plus `EMAIL_FROM` to Vercel environments; email verification, invitations and password recovery are implemented but remain disabled until configured.
 - Configure an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` plus `UPSTASH_REDIS_REST_TOKEN` in Vercel. Until both are present, Better Auth falls back to process-local in-memory rate-limit counters; do not treat that fallback as production-grade across serverless instances.
 - Complete audit coverage for every sensitive business operation.
-- Automated unit tests cover role hierarchy, money parsing, invitation policies, CSV formula-injection handling and Telegram order command validation. PostgreSQL integration tests verify tenant-scoped reads and composite foreign-key isolation for products, categories, customers, orders and order items in CI.
+- Automated unit tests cover role hierarchy, money parsing, invitation policies, CSV formula-injection handling and Telegram order command validation. PostgreSQL integration tests verify tenant-scoped reads, composite foreign-key isolation for products, categories, customers, orders and order items, and uniqueness of Telegram webhook update IDs in CI.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
 - Test the Telegram ordering flow on the latest Preview deployment; the additive nullable unique webhook update ID field has already been applied to the connected Neon database. Staff can link their Telegram account from the Team page using a one-time `/link CODE` command.
 
