@@ -3,7 +3,7 @@
 import {useState, useTransition} from "react";
 import {createTelegramStaffLink} from "@/app/actions/telegram";
 
-export function TelegramStaffLink({locale}: {locale: string}) {
+export function TelegramStaffLink({locale, organizationId}: {locale: string; organizationId: string}) {
   const ru = locale === "ru";
   const [command, setCommand] = useState("");
   const [error, setError] = useState("");
@@ -13,7 +13,7 @@ export function TelegramStaffLink({locale}: {locale: string}) {
     setError("");
     setCommand("");
     startTransition(async () => {
-      const result = await createTelegramStaffLink();
+      const result = await createTelegramStaffLink(organizationId);
       if (!result.ok) {
         setError(ru ? "Не удалось создать код. Войдите в аккаунт и выберите компанию." : "Could not create a code. Sign in and select a workspace.");
         return;
