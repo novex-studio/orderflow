@@ -291,9 +291,28 @@ export async function POST(request: NextRequest) {
       let createdOrder: {id: string; orderNumber: string};
       try {
         createdOrder = await prisma.$transaction(async tx => {
+          const customer = await tx.customer.upsert({
+            where: {
+              organizationId_telegramUserId: {
+                organizationId: identity.organizationId,
+                telegramUserId: String(telegramUserId)
+              }
+            },
+            create: {
+              organizationId: identity.organizationId,
+              telegramUserId: String(telegramUserId),
+              telegramUsername: message?.from?.username ?? null,
+              name: message?.from?.username ? `@${message.from.username}` : `Telegram customer ${telegramUserId}`
+            },
+            update: {
+              ...(message?.from?.username ? {telegramUsername: message.from.username} : {})
+            },
+            select: {id: true}
+          });
           const order = await tx.order.create({
             data: {
               organizationId: identity.organizationId,
+              customerId: customer.id,
               orderNumber,
               status: "PENDING",
               currency: product.currency,
