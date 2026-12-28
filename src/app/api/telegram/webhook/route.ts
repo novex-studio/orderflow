@@ -3,6 +3,7 @@ import {createHash, randomUUID} from "node:crypto";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {calculateTelegramLineTotal, isValidTelegramUpdateId, parseTelegramBuyArguments} from "@/lib/telegram-order";
+import {consumeRateLimit} from "@/lib/action-rate-limit";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,8 @@ type TelegramMessage = {
 };
 type TelegramUpdate = {update_id?: number; message?: TelegramMessage};
 
+class TelegramPermanentError extends Error {}
+
 async function telegram(method: string, payload: Record<string, unknown>) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new Error("TELEGRAM_NOT_CONFIGURED");
@@ -20,7 +23,8 @@ async function telegram(method: string, payload: Record<string, unknown>) {
     method: "POST",
     headers: {"content-type": "application/json"},
     body: JSON.stringify(payload),
-    cache: "no-store"
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000)
   });
   const result = await response.json().catch(() => null) as {ok?: boolean; error_code?: number; description?: string} | null;
   if (!response.ok || !result?.ok) {
@@ -30,7 +34,11 @@ async function telegram(method: string, payload: Record<string, unknown>) {
       errorCode: result?.error_code ?? null,
       description: result?.description ?? "Invalid Telegram API response"
     });
-    throw new Error(`TELEGRAM_API_ERROR_${result?.error_code ?? response.status}`);
+    const code = result?.error_code ?? response.status;
+    if (code >= 400 && code < 500 && code !== 429) {
+      throw new TelegramPermanentError(`TELEGRAM_API_ERROR_${code}`);
+    }
+    throw new Error(`TELEGRAM_API_ERROR_${code}`);
   }
   return result;
 }
@@ -229,8 +237,20 @@ export async function POST(request: NextRequest) {
       if (!isValidTelegramUpdateId(update.update_id)) {
         return NextResponse.json({error: "Missing or invalid Telegram update ID"}, {status: 400});
       }
-      const {productNumber, quantity} = selection;
-      const product = products[productNumber - 1];
+      const allowed = await consumeRateLimit(`telegram-buy:${identity.organizationId}:${telegramUserId}`, 5, 600);
+      if (!allowed) {
+        await reply(chatId, "Too many order attempts. Please try again in a few minutes.");
+        return NextResponse.json({ok: true});
+      }
+      const {productId, quantity} = selection;
+      const product = await prisma.product.findFirst({
+        where: {id: productId, organizationId: identity.organizationId, active: true},
+        select: {id: true, name: true, priceAmount: true, currency: true}
+      });
+      if (!product) {
+        await reply(chatId, "This product is no longer available. Send /catalog to get the current product list.");
+        return NextResponse.json({ok: true});
+      }
       const totalAmount = calculateTelegramLineTotal(product.priceAmount, quantity);
       if (totalAmount === null) {
         await reply(chatId, "This order total is invalid. Please contact the company.");
@@ -344,6 +364,7 @@ export async function POST(request: NextRequest) {
     console.error("[telegram-webhook] Update failed", {
       error: error instanceof Error ? error.message : "UNKNOWN_ERROR"
     });
+    if (error instanceof TelegramPermanentError) return NextResponse.json({ok: true});
     return NextResponse.json({ok: false}, {status: 500});
   }
   return NextResponse.json({ok: true});
