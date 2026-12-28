@@ -15,6 +15,10 @@ if (process.env.VERCEL_ENV === "production" && process.env.NEXT_PHASE !== "phase
 }
 const isConfigured = Boolean(authSecret);
 const emailConfigured = isEmailConfigured();
+// Preview deployments are test environments: do not block QA accounts on a
+// sender-domain verification step. Production keeps verification enabled
+// whenever a real email sender is configured.
+const emailDeliveryEnabled = emailConfigured && process.env.VERCEL_ENV === "production";
 
 export const auth = betterAuth({
   appName: "OrderFlow",
@@ -26,17 +30,17 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 10,
     maxPasswordLength: 128,
-    requireEmailVerification: emailConfigured,
+    requireEmailVerification: emailDeliveryEnabled,
     resetPasswordTokenExpiresIn: 60 * 60,
     revokeSessionsOnPasswordReset: true,
-    ...(emailConfigured ? {
+    ...(emailDeliveryEnabled ? {
       sendResetPassword: async ({user, url}: {user: {email: string}; url: string}) => {
         after(async () => {
           try {
             await sendEmail({
               to: user.email,
               subject: "Reset your OrderFlow password",
-              text: `We received a request to reset your OrderFlow password. Open this one-time link within one hour:\n\n${url}\n\nIf you did not request this, you can ignore this email.`
+              text: `We received a request to reset your OrderFlow password. Open this one-time link within one hour:\\n\\n${url}\\n\\nIf you did not request this, you can ignore this email.`
             });
           } catch {
             // Do not expose provider details or account existence through the auth response.
@@ -63,11 +67,11 @@ export const auth = betterAuth({
       await sendEmail({
         to: user.email,
         subject: "Verify your OrderFlow email",
-        text: `Verify your email address to activate your OrderFlow account:\n\n${url}\n\nThis link expires in one hour. If you did not create an account, you can ignore this message.`
+        text: `Verify your email address to activate your OrderFlow account:\\n\\n${url}\\n\\nThis link expires in one hour. If you did not create an account, you can ignore this message.`
       });
     },
-    sendOnSignUp: emailConfigured,
-    sendOnSignIn: emailConfigured,
+    sendOnSignUp: emailDeliveryEnabled,
+    sendOnSignIn: emailDeliveryEnabled,
     autoSignInAfterVerification: false,
     expiresIn: 60 * 60
   },
