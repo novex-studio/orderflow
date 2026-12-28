@@ -10,6 +10,7 @@ import {getCurrentSession} from "@/lib/tenant";
 import {writeAuditLog} from "@/lib/audit";
 import {isEmailConfigured, sendEmail} from "@/lib/email";
 import {isValidInvitationToken} from "@/lib/invitation-token";
+import {canChangeMemberRole, canInviteRole, canRemoveMember} from "@/lib/team-policy";
 
 const inviteSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -23,7 +24,7 @@ export async function createInvitation(input: unknown, localeValue: string) {
   if (!workspace) return {ok: false as const, error: "FORBIDDEN"};
   const parsed = inviteSchema.safeParse(input);
   if (!parsed.success) return {ok: false as const, error: "INVALID_INPUT"};
-  if (parsed.data.role === "ADMIN" && workspace.membership.role !== "OWNER") {
+  if (!canInviteRole(workspace.membership.role, parsed.data.role)) {
     return {ok: false as const, error: "ROLE_FORBIDDEN"};
   }
   const email = parsed.data.email.toLowerCase();
@@ -77,11 +78,13 @@ export async function updateMemberRole(formData: FormData) {
   const roleValue = String(formData.get("role") ?? "");
   if (!id || !["ADMIN", "MANAGER", "VIEWER"].includes(roleValue)) return;
   const role = roleValue as MembershipRole;
-  if (role === "ADMIN" && workspace.membership.role !== "OWNER") return;
   const target = await prisma.membership.findFirst({where: {id, organizationId: workspace.organization.id}, include: {user: true}});
-  if (!target || target.role === "OWNER" || target.id === workspace.membership.id) return;
-  if (workspace.membership.role !== "OWNER" && target.role === "ADMIN") return;
-  await prisma.membership.updateMany({where: {id, organizationId: workspace.organization.id}, data: {role}});
+  if (!target || !canChangeMemberRole(workspace.membership.role, workspace.membership.id, target.role, target.id, role)) return;
+  const changed = await prisma.membership.updateMany({
+    where: {id, organizationId: workspace.organization.id, role: target.role},
+    data: {role}
+  });
+  if (changed.count !== 1) return;
   await writeAuditLog({
     organizationId: workspace.organization.id,
     actor: {id: workspace.session.user.id, name: workspace.session.user.name, email: workspace.session.user.email},
@@ -97,21 +100,21 @@ export async function removeMember(formData: FormData) {
   const workspace = await getActiveWorkspace("ADMIN");
   if (!workspace) return;
   const id = String(formData.get("membershipId") ?? "");
-  if (!id || id === workspace.membership.id) return;
+  if (!id) return;
   const target = await prisma.membership.findFirst({where: {id, organizationId: workspace.organization.id}, include: {user: true}});
-  if (!target || target.role === "OWNER") return;
-  if (workspace.membership.role !== "OWNER" && target.role === "ADMIN") return;
+  if (!target || !canRemoveMember(workspace.membership.role, workspace.membership.id, target.role, target.id)) return;
   await prisma.$transaction(async tx => {
     await tx.orderEvent.updateMany({where: {organizationId: workspace.organization.id, actorMembershipId: id}, data: {actorMembershipId: null}});
     await tx.telegramIdentity.deleteMany({where: {organizationId: workspace.organization.id, membershipId: id}});
     await tx.notification.deleteMany({where: {organizationId: workspace.organization.id, recipientMembershipId: id}});
+    const removed = await tx.membership.deleteMany({where: {id, organizationId: workspace.organization.id, role: target.role}});
+    if (removed.count !== 1) throw new Error("MEMBERSHIP_CHANGED");
     await tx.auditLog.create({data: {
       organizationId: workspace.organization.id, actorUserId: workspace.session.user.id,
       actorName: workspace.session.user.name, actorEmail: workspace.session.user.email,
       action: "MEMBER_REMOVED", entityType: "MEMBERSHIP", entityId: id,
       summary: `Removed ${target.user.email} from workspace`
     }});
-    await tx.membership.deleteMany({where: {id, organizationId: workspace.organization.id}});
   });
   revalidatePath(`/${locale}/team`);
 }
@@ -160,7 +163,8 @@ export async function revokeInvitation(formData: FormData) {
   const id = String(formData.get("invitationId") ?? "");
   const invitation = await prisma.invitation.findFirst({where: {id, organizationId: workspace.organization.id, acceptedAt: null}});
   if (!invitation) return;
-  await prisma.invitation.deleteMany({where: {id: invitation.id, organizationId: workspace.organization.id}});
+  const revoked = await prisma.invitation.deleteMany({where: {id: invitation.id, organizationId: workspace.organization.id, acceptedAt: null}});
+  if (revoked.count !== 1) return;
   await writeAuditLog({
     organizationId: workspace.organization.id,
     actor: {id: workspace.session.user.id, name: workspace.session.user.name, email: workspace.session.user.email},
