@@ -51,7 +51,7 @@ export async function createOrder(formData: FormData) {
   });
   const totalAmount=items.reduce((sum,item)=>sum+item.lineTotalAmount,0);
   if(!Number.isSafeInteger(totalAmount)||totalAmount>MAX_MINOR_UNITS) back(locale,"invalid");
-  const orderNumber=`ORD-${randomUUID().replaceAll("-", "").slice(0,16).toUpperCase()}`;
+  const orderNumber=`ORD-${randomUUID().replaceAll("-", "").toUpperCase()}`;
   const creationResult = await prisma.$transaction(async tx=>{
     const lockKey = `order:${organizationId}:${workspace.session.user.id}:${idempotencyKey}`;
     await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
