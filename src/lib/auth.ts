@@ -10,6 +10,9 @@ const authSecret = process.env.BETTER_AUTH_SECRET;
 if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build" && !authSecret) {
   throw new Error("BETTER_AUTH_SECRET must be configured in production");
 }
+if (process.env.VERCEL_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build" && !authSecondaryStorage) {
+  throw new Error("Upstash Redis must be configured in Vercel Production for shared authentication rate limits");
+}
 const isConfigured = Boolean(authSecret);
 const emailConfigured = isEmailConfigured();
 
