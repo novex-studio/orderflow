@@ -2,6 +2,7 @@
 
 import {createHash, randomBytes} from "node:crypto";
 import {revalidatePath} from "next/cache";
+import {cookies} from "next/headers";
 import {z} from "zod";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
@@ -12,6 +13,7 @@ import {isEmailConfigured, sendEmail} from "@/lib/email";
 import {isValidInvitationToken} from "@/lib/invitation-token";
 import {canChangeMemberRole, canInviteRole, canRemoveMember} from "@/lib/team-policy";
 import {evaluateInvitationAcceptance} from "@/lib/invitation-policy";
+import {ACTIVE_WORKSPACE_COOKIE} from "@/lib/workspace-context";
 
 const inviteSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -158,8 +160,18 @@ export async function acceptInvitation(token: string) {
     }
     throw error;
   }
+  const cookieStore = await cookies();
+  cookieStore.set(ACTIVE_WORKSPACE_COOKIE, invitation.organizationId, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30
+  });
   revalidatePath(`/en/team`);
   revalidatePath(`/ru/team`);
+  revalidatePath(`/en`);
+  revalidatePath(`/ru`);
   return {ok: true as const, organizationName: invitation.organization.name};
 }
 
