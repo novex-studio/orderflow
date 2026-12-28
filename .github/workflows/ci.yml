@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -32,15 +35,18 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/orderflow?schema=public
     steps:
-      - name: Checkout SHA-256 repository
+      - name: Checkout exact event commit
         env:
-          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
           git init --object-format=sha256 .
-          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --depth 1 origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
-          git checkout -b "$BRANCH" --track "origin/$BRANCH"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          if [ -n "$PR_NUMBER" ]; then
+            git fetch --depth 1 origin "refs/pull/$PR_NUMBER/merge"
+          else
+            git fetch --depth 1 origin "$GITHUB_SHA"
+          fi
+          git checkout --detach FETCH_HEAD
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -49,7 +55,7 @@ jobs:
         run: npm install
       - name: Audit dependency tree
         run: |
-          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          npm audit --audit-level=high --json > "$RUNNER_TEMP/npm-audit.json"
           node - "$RUNNER_TEMP/npm-audit.json" <<'NODE'
           const fs = require('node:fs');
           const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
