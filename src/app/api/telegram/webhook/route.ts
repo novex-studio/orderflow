@@ -293,9 +293,13 @@ export async function POST(request: NextRequest) {
           return order;
         });
       } catch (error) {
-        if (updateId) {
-          const alreadyProcessed = await prisma.orderEvent.findUnique({where: {telegramUpdateId: updateId}, select: {id: true}});
-          if (alreadyProcessed) return NextResponse.json({ok: true});
+        const alreadyProcessed = await prisma.orderEvent.findUnique({
+          where: {telegramUpdateId: updateId},
+          select: {order: {select: {orderNumber: true}}}
+        });
+        if (alreadyProcessed) {
+          await replyAfterCommit(chatId, `This order was already received.\n${alreadyProcessed.order.orderNumber}\nNo duplicate order was created.`);
+          return NextResponse.json({ok: true});
         }
         throw error;
       }
