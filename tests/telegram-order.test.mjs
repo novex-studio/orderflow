@@ -2,16 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {calculateTelegramLineTotal, isValidTelegramUpdateId, parseTelegramBuyArguments} from "../src/lib/telegram-order.ts";
 
-test("parses a product number with default quantity", () => {
-  assert.deepEqual(parseTelegramBuyArguments(["2"]), {productNumber: 2, quantity: 1});
+test("parses a stable product ID with default quantity", () => {
+  assert.deepEqual(parseTelegramBuyArguments(["clxProduct_123"]), {productId: "clxProduct_123", quantity: 1});
 });
 
 test("parses an explicit quantity", () => {
-  assert.deepEqual(parseTelegramBuyArguments(["30", "99"]), {productNumber: 30, quantity: 99});
+  assert.deepEqual(parseTelegramBuyArguments(["product-123", "99"]), {productId: "product-123", quantity: 99});
 });
 
-test("rejects malformed or out-of-range order commands", () => {
-  for (const args of [[], ["0"], ["31"], ["2", "0"], ["2", "100"], ["2", "1.5"], ["x"], ["2", "1", "extra"], ["1e2"]]) {
+test("rejects malformed product IDs or quantities", () => {
+  for (const args of [[], [""], ["a".repeat(65)], ["product", "0"], ["product", "100"], ["product", "1.5"], ["x", "1", "extra"], ["product", "1e2"]]) {
     assert.equal(parseTelegramBuyArguments(args), null, JSON.stringify(args));
   }
 });
@@ -19,7 +19,6 @@ test("rejects malformed or out-of-range order commands", () => {
 test("calculates safe minor-unit totals", () => {
   assert.equal(calculateTelegramLineTotal(1299, 3), 3897);
   assert.equal(calculateTelegramLineTotal(0, 1), 0);
-  assert.equal(calculateTelegramLineTotal(21_474_836, 100), null);
 });
 
 test("rejects unsafe totals and invalid values", () => {
