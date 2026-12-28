@@ -48,7 +48,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Password reset email and one-hour single-use reset links through Resend; active sessions are revoked after a successful reset.
 - Better Auth rate limits on sign-in, sign-up and password-reset endpoints. Current rate-limit storage is process-local memory; distributed rate limiting and abuse protection for invitations and public webhooks remain required before production.
 - Complete audit coverage for every sensitive business operation.
-- Initial automated unit tests cover role hierarchy, money parsing and invitation-token format; database integration, tenant-isolation and end-to-end security tests remain required.
+- Automated unit tests cover role hierarchy, money parsing and invitation-token format. PostgreSQL integration tests verify tenant-scoped reads and composite foreign-key isolation for products, categories, customers, orders and order items in CI.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
 - Telegram order placement and outbound Telegram notifications.
 
@@ -97,9 +97,10 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 1. Expand automated tests to cover tenant isolation, authorization and database business logic.
 2. Configure the Resend sender and verify password recovery end to end.
 3. Add distributed rate limiting and abuse protection for invitations and public webhooks; review production security.
-4. Implement Telegram order placement and outbound notifications.
-5. Establish reviewed Prisma migrations, backups, monitoring and operational runbooks.
-6. Complete audit coverage, pagination and accessibility review.
+4. Expand database integration coverage to membership permissions, invitation races and destructive operations.
+5. Implement Telegram order placement and outbound notifications.
+6. Establish reviewed Prisma migrations, backups, monitoring and operational runbooks.
+7. Complete audit coverage, pagination and accessibility review.
 
 ## Portfolio note
 
