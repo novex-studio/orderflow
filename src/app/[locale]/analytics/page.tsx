@@ -7,7 +7,6 @@ import {prisma} from "@/lib/prisma";
 import {startOfZonedDay} from "@/lib/date-range";
 import {formatMoney,getActiveWorkspace} from "@/lib/workspace-access";
 
-const DAY=24*60*60*1000;
 const statusKeys=["DRAFT","PENDING","CONFIRMED","IN_PROGRESS","COMPLETED","CANCELLED"] as const;
 
 export default async function AnalyticsPage(){
