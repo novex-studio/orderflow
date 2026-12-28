@@ -257,7 +257,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ok: true});
       }
 
-      const orderNumber = `ORD-${randomUUID().slice(0, 8).toUpperCase()}`;
+      const orderNumber = `ORD-${randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase()}`;
       const updateId = String(update.update_id);
       let createdOrder: {id: string; orderNumber: string};
       try {
@@ -330,15 +330,19 @@ export async function POST(request: NextRequest) {
 
       // Notify linked workspace staff in Telegram when a staff Telegram identity exists.
       try {
-        const staffChats = await prisma.telegramIdentity.findMany({
+        const eligibleStaff = await prisma.membership.findMany({
+          where: {organizationId: identity.organizationId, role: {in: ["OWNER", "ADMIN", "MANAGER"]}},
+          select: {id: true}
+        });
+        const staffChats = eligibleStaff.length ? await prisma.telegramIdentity.findMany({
           where: {
             organizationId: identity.organizationId,
-            membershipId: {not: null},
+            membershipId: {in: eligibleStaff.map(member => member.id)},
             chatId: {not: null},
             telegramUserId: {not: String(telegramUserId)}
           },
           select: {chatId: true}
-        });
+        }) : [];
         await Promise.allSettled(staffChats.flatMap(staff => staff.chatId ? [
           telegram("sendMessage", {
             chat_id: staff.chatId,
