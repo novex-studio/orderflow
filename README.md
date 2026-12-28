@@ -29,6 +29,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Server-side membership and role-checking helpers.
 - Organization creation with the creator assigned the Owner role.
 - Active workspace selector backed by an HTTP-only cookie and server-side membership validation.
+- Strict per-endpoint authentication rate limits; when both Upstash REST environment variables are present, counters use shared Redis storage across serverless instances. Sessions continue to be stored in PostgreSQL as well.
 
 ### Business operations
 - Tenant-scoped product and customer CRUD with server-side authorization.
@@ -36,6 +37,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Orders with up to 30 distinct product lines, server-calculated totals, status updates and event history.
 - Role permissions: Viewer read-only; Manager create/update; Admin and Owner may also delete.
 - Live dashboard and analytics, including completed order value (not payment revenue) and tenant-scoped CSV export.
+- CSV export escapes quotes and neutralizes spreadsheet formula prefixes, including values preceded by whitespace.
 - In-app notifications for Owners, Admins and Managers when a new order is placed.
 - Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry).
 - Workspace invitations are sent through Resend when configured; a manual copyable link remains available if delivery is unavailable.
@@ -45,17 +47,17 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 ## Remaining work before production
 
 - Configure a verified Resend sender and add `RESEND_API_KEY` plus `EMAIL_FROM` to Vercel environments; email verification and invitation delivery are implemented but remain disabled until configured.
+- Configure an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` plus `UPSTASH_REDIS_REST_TOKEN` in Vercel. Until both are present, Better Auth falls back to process-local in-memory rate-limit counters; do not treat that fallback as production-grade across serverless instances.
 - Password reset email and one-hour single-use reset links through Resend; active sessions are revoked after a successful reset.
-- Better Auth rate limits on sign-in, sign-up and password-reset endpoints. Current rate-limit storage is process-local memory; distributed rate limiting and abuse protection for invitations and public webhooks remain required before production.
 - Complete audit coverage for every sensitive business operation.
-- Automated unit tests cover role hierarchy, money parsing and invitation-token format. PostgreSQL integration tests verify tenant-scoped reads and composite foreign-key isolation for products, categories, customers, orders and order items in CI.
+- Automated unit tests cover role hierarchy, money parsing, invitation policies and CSV formula-injection handling. PostgreSQL integration tests verify tenant-scoped reads and composite foreign-key isolation for products, categories, customers, orders and order items in CI.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
 - Telegram order placement and outbound Telegram notifications.
 
 - Full pagination, advanced filtering and broader accessibility checks.
 - Production monitoring, operational alerts and security review.
 
-The current app is a working development/preview build, not a production-hardened service. Resend and Telegram credentials have not been configured in the deployment environment. No payment processing is implemented; completed order value must not be described as paid revenue.
+The current app is a working development/preview build, not a production-hardened service. Resend, Upstash Redis and Telegram credentials have not been configured in the deployment environment. No payment processing is implemented; completed order value must not be described as paid revenue.
 
 ## Stack
 
@@ -64,6 +66,7 @@ The current app is a working development/preview build, not a production-hardene
 - next-intl (English and Russian)
 - Prisma ORM with PostgreSQL
 - Better Auth for email/password sessions
+- Upstash Redis for optional distributed auth secondary storage and rate-limit counters
 - Zod for server input validation
 - Vercel for deployment
 
@@ -73,11 +76,12 @@ The current app is a working development/preview build, not a production-hardene
 2. Install dependencies: `npm install`.
 3. Copy `.env.example` to `.env`.
 4. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`.
-5. Optionally set `RESEND_API_KEY` and a verified `EMAIL_FROM` sender to enable email verification, invitations and password recovery.
-6. Generate the Prisma client: `npm run db:generate`.
-7. Apply the schema to a development database: `npx prisma db push`.
-8. Start the app: `npm run dev`.
-9. Open [http://localhost:3000](http://localhost:3000).
+5. Optionally set both Upstash Redis REST variables to enable shared rate limits; otherwise local development uses in-memory counters.
+6. Optionally set `RESEND_API_KEY` and a verified `EMAIL_FROM` sender to enable email verification, invitations and password recovery.
+7. Generate the Prisma client: `npm run db:generate`.
+8. Apply the schema to a development database: `npx prisma db push`.
+9. Start the app: `npm run dev`.
+10. Open [http://localhost:3000](http://localhost:3000).
 
 For production, use reviewed Prisma migrations rather than relying on `db push`. Never commit `.env` or real credentials.
 
@@ -89,14 +93,16 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 - Enforce role permissions server-side; hiding UI controls is not authorization.
 - Use composite tenant-scoped relations to prevent cross-organization references.
 - Keep secrets in environment variables.
+- Use Upstash-backed shared counters for authentication rate limits in production; the in-memory fallback is per-process only.
 - Store monetary values as integer minor units, never floating point.
+- Neutralize spreadsheet formula prefixes in generated CSV values.
 - Do not label order value as paid revenue until payment-state tracking exists.
 
 ## Roadmap
 
-1. Expand automated tests to cover tenant isolation, authorization and database business logic.
-2. Configure the Resend sender and verify password recovery end to end.
-3. Add distributed rate limiting and abuse protection for invitations and public webhooks; review production security.
+1. Configure the Resend sender and verify password recovery end to end.
+2. Configure Upstash Redis in Vercel and verify shared auth rate limits across deployments.
+3. Expand automated tests to cover tenant isolation, authorization and database business logic.
 4. Expand database integration coverage to membership permissions, invitation races and destructive operations.
 5. Implement Telegram order placement and outbound notifications.
 6. Establish reviewed Prisma migrations, backups, monitoring and operational runbooks.
