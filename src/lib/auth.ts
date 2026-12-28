@@ -6,13 +6,17 @@ import {prisma} from "@/lib/prisma";
 import {isEmailConfigured, sendEmail} from "@/lib/email";
 import {authSecondaryStorage} from "@/lib/auth-secondary-storage";
 
-const isConfigured = Boolean(process.env.BETTER_AUTH_SECRET);
+const authSecret = process.env.BETTER_AUTH_SECRET;
+if (process.env.NODE_ENV === "production" && !authSecret) {
+  throw new Error("BETTER_AUTH_SECRET must be configured in production");
+}
+const isConfigured = Boolean(authSecret);
 const emailConfigured = isEmailConfigured();
 
 export const auth = betterAuth({
   appName: "OrderFlow",
   baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
-  secret: process.env.BETTER_AUTH_SECRET || "orderflow-local-development-secret-change-before-deploy",
+  secret: authSecret || "orderflow-local-development-secret-change-before-deploy",
   database: prismaAdapter(prisma, {provider: "postgresql"}),
   ...(authSecondaryStorage ? {secondaryStorage: authSecondaryStorage} : {}),
   emailAndPassword: {
