@@ -19,7 +19,8 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Next.js App Router, TypeScript, Tailwind CSS and next-intl.
 - Responsive bilingual application shell with live workspace state.
 - Prisma/PostgreSQL data model with tenant-scoped relations.
-- CI workflow for Prisma validation, TypeScript, ESLint and production build.
+- CI workflow for Prisma validation, TypeScript, ESLint, dependency audit and production build.
+- Database health endpoint at `/api/health`, plus localized loading, error and not-found route states.
 
 ### Authentication and tenancy
 - Better Auth email/password integration.
@@ -58,7 +59,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Test the Telegram ordering flow on the latest Preview deployment; the additive nullable unique webhook update ID field has already been applied to the connected Neon database. The additive Telegram customer identity and order-completion timestamp migrations are committed but have not been applied to Neon. Staff can link their Telegram account from the Team page using a one-time `/link CODE` command.
 
 - Advanced filtering and broader accessibility checks.
-- Production monitoring, operational alerts and security review.
+- Production monitoring, operational alerts and security review; `/api/health` currently provides a basic application/database readiness check only.
 
 The current app is a working development/preview build, not a production-hardened service. Resend and Upstash Redis are not yet configured for production. The shared Telegram bot and webhook are configured on Preview; production environment configuration still needs verification. Telegram order attempts are rate-limited per user and workspace. No payment processing is implemented; completed order value must not be described as paid revenue.
 
