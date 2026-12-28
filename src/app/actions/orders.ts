@@ -79,6 +79,27 @@ export async function deleteOrder(formData:FormData) {
   if(!workspace) back(locale,"forbidden");
   const id=String(formData.get("id")??"");
   if(!id) back(locale,"invalid");
-  await prisma.order.deleteMany({where:{id,organizationId:workspace.organization.id}});
+  const deleted = await prisma.$transaction(async tx => {
+    const order = await tx.order.findFirst({
+      where: {id, organizationId: workspace.organization.id},
+      select: {orderNumber: true, totalAmount: true, currency: true}
+    });
+    if (!order) return false;
+    const result = await tx.order.deleteMany({where: {id, organizationId: workspace.organization.id}});
+    if (result.count !== 1) return false;
+    await tx.auditLog.create({data: {
+      organizationId: workspace.organization.id,
+      actorUserId: workspace.session.user.id,
+      actorName: workspace.session.user.name,
+      actorEmail: workspace.session.user.email,
+      action: "ORDER_DELETED",
+      entityType: "ORDER",
+      entityId: id,
+      summary: `Deleted order ${order.orderNumber}`,
+      metadata: {orderNumber: order.orderNumber, totalAmount: order.totalAmount, currency: order.currency}
+    }});
+    return true;
+  });
+  if (!deleted) back(locale, "notfound");
   revalidatePath(`/${locale}/orders`); revalidatePath(`/${locale}`); back(locale);
 }
