@@ -22,7 +22,7 @@ export function createAuthSecondaryStorage(url?: string, token?: string): Second
       if (!Number.isSafeInteger(ttl) || ttl <= 0) {
         throw new TypeError("Redis increment TTL must be a positive integer");
       }
-      const value = await redis.eval<number>(incrementWithExpiry, [`${prefix}${key}`], [ttl]);
+      const value = await redis.eval(incrementWithExpiry, [`${prefix}${key}`], [ttl]);
       return Number(value);
     },
     async set(key, value, ttl) {
