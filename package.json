@@ -12,7 +12,8 @@
     "db:validate": "prisma validate",
     "db:format": "prisma format",
     "postinstall": "prisma generate",
-    "db:push": "prisma db push"
+    "db:push": "prisma db push",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
