@@ -1,15 +1,10 @@
 import {NextResponse} from "next/server";
 import {getActiveWorkspace} from "@/lib/workspace-access";
 import {prisma} from "@/lib/prisma";
+import {toCsv} from "@/lib/csv";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-
-function csvCell(value:string|number|null|undefined){
-  let text=String(value??"");
-  if(/^[=+\-@\t\r]/.test(text)) text="'"+text;
-  return `"${text.replaceAll('"','""')}"`;
-}
 
 export async function GET(){
   const workspace=await getActiveWorkspace("MANAGER");
@@ -30,7 +25,7 @@ export async function GET(){
     item?.nameSnapshot??"",item?.skuSnapshot??"",item?.quantity??"",
     item?.unitPriceAmount??"",item?.lineTotalAmount??"",order.totalAmount,order.currency,order.note??""
   ]))];
-  const csv="\uFEFF"+rows.map(row=>row.map(csvCell).join(",")).join("\r\n");
+  const csv=toCsv(rows);
   return new NextResponse(csv,{
     headers:{
       "Content-Type":"text/csv; charset=utf-8",
