@@ -1,5 +1,5 @@
 import {NextRequest, NextResponse} from "next/server";
-import {randomUUID} from "node:crypto";
+import {createHash, randomUUID} from "node:crypto";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {calculateTelegramLineTotal, parseTelegramBuyArguments} from "@/lib/telegram-order";
@@ -78,6 +78,77 @@ export async function POST(request: NextRequest) {
   try {
     const [command, ...args] = text.split(/\s+/);
     const normalized = command.split("@")[0].toLowerCase();
+
+    if (normalized === "/link") {
+      const token = args[0] ?? "";
+      if (args.length !== 1 || !/^[A-Za-z0-9_-]{32}$/.test(token)) {
+        await reply(chatId, "Use the one-time command copied from OrderFlow → Team.");
+        return NextResponse.json({ok: true});
+      }
+      const tokenHash = createHash("sha256").update(token).digest("hex");
+      const now = new Date();
+      const linkRecord = await prisma.verification.findFirst({
+        where: {identifier: `telegram_staff_link:${tokenHash}`, expiresAt: {gt: now}}
+      });
+      if (!linkRecord) {
+        await reply(chatId, "This link code is invalid or expired. Generate a new one in OrderFlow → Team.");
+        return NextResponse.json({ok: true});
+      }
+      let linkData: {organizationId?: unknown; membershipId?: unknown};
+      try {
+        linkData = JSON.parse(linkRecord.value) as {organizationId?: unknown; membershipId?: unknown};
+      } catch {
+        await prisma.verification.deleteMany({where: {id: linkRecord.id}});
+        await reply(chatId, "This link code is invalid. Generate a new one in OrderFlow → Team.");
+        return NextResponse.json({ok: true});
+      }
+      if (typeof linkData.organizationId !== "string" || typeof linkData.membershipId !== "string") {
+        await prisma.verification.deleteMany({where: {id: linkRecord.id}});
+        await reply(chatId, "This link code is invalid. Generate a new one in OrderFlow → Team.");
+        return NextResponse.json({ok: true});
+      }
+      const membership = await prisma.membership.findFirst({
+        where: {id: linkData.membershipId, organizationId: linkData.organizationId},
+        include: {organization: {select: {name: true}}}
+      });
+      if (!membership) {
+        await prisma.verification.deleteMany({where: {id: linkRecord.id}});
+        await reply(chatId, "This workspace membership no longer exists. Generate a new code after checking your access.");
+        return NextResponse.json({ok: true});
+      }
+      const connected = await prisma.$transaction(async tx => {
+        const claimed = await tx.verification.deleteMany({
+          where: {id: linkRecord.id, expiresAt: {gt: new Date()}}
+        });
+        if (claimed.count !== 1) return false;
+        await tx.telegramIdentity.upsert({
+          where: {
+            organizationId_telegramUserId: {
+              organizationId: membership.organizationId,
+              telegramUserId: String(telegramUserId)
+            }
+          },
+          create: {
+            organizationId: membership.organizationId,
+            membershipId: membership.id,
+            telegramUserId: String(telegramUserId),
+            chatId: String(chatId),
+            username: message?.from?.username ?? null
+          },
+          update: {
+            membershipId: membership.id,
+            chatId: String(chatId),
+            username: message?.from?.username ?? null,
+            linkedAt: new Date()
+          }
+        });
+        return true;
+      });
+      await reply(chatId, connected
+        ? `Telegram alerts are now connected for ${membership.organization.name}. You will receive new order notifications here.`
+        : "This link code has already been used. Generate a new one in OrderFlow → Team.");
+      return NextResponse.json({ok: true});
+    }
 
     if (normalized === "/start") {
       const payload = args[0] ?? "";
