@@ -1,4 +1,5 @@
 import {randomUUID} from "node:crypto";
+import {Prisma} from "@prisma/client";
 import {getLocale,getTranslations} from "next-intl/server";
 import {ShoppingBag,Trash2,Plus} from "lucide-react";
 import {PageHeading} from "@/components/page-heading";
@@ -15,9 +16,9 @@ function buildOrdersPageUrl(q:string,status:string,page:number){const params=new
 
 export default async function OrdersPage({searchParams}:Props) {
   const [t,locale,workspace,query]=await Promise.all([getTranslations(),getLocale(),getActiveWorkspace("VIEWER"),searchParams]);
-  const ru=locale==="ru",q=query.q?.trim()??"",statusFilter=statusOptions.includes(query.status as (typeof statusOptions)[number])?query.status:"",requestedPage=Math.max(1,Math.min(10000,Number.parseInt(query.page??"1",10)||1));
+  const ru=locale==="ru",q=query.q?.trim()??"",statusFilter=statusOptions.includes(query.status as (typeof statusOptions)[number])?(query.status??""):"",requestedPage=Math.max(1,Math.min(10000,Number.parseInt(query.page??"1",10)||1));
   if(!workspace) return <><PageHeading title={t("orders.title")} subtitle={t("orders.subtitle")}/><div className="surface rounded-2xl p-8 text-center"><h2 className="font-semibold">{ru?"Сначала создайте компанию":"Create a workspace first"}</h2><Link href="/workspaces/new" className="mt-5 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold">{ru?"Создать компанию":"Create workspace"}</Link></div></>;
-  const orderWhere={organizationId:workspace.organization.id,...(statusFilter?{status:statusFilter as (typeof statusOptions)[number]}:{}),...(q?{OR:[{orderNumber:{contains:q,mode:"insensitive"}},{customer:{is:{name:{contains:q,mode:"insensitive"}}}},{items:{some:{nameSnapshot:{contains:q,mode:"insensitive"}}}}]}:{})};
+  const orderWhere:Prisma.OrderWhereInput={organizationId:workspace.organization.id,...(statusFilter?{status:statusFilter as (typeof statusOptions)[number]}:{}),...(q?{OR:[{orderNumber:{contains:q,mode:"insensitive"}},{customer:{is:{name:{contains:q,mode:"insensitive"}}}},{items:{some:{nameSnapshot:{contains:q,mode:"insensitive"}}}}]}:{})};
   const totalOrders=await prisma.order.count({where:orderWhere});
   const totalPages=Math.max(1,Math.ceil(totalOrders/50));
   const page=Math.min(requestedPage,totalPages);
