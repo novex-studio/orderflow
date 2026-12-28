@@ -152,7 +152,7 @@ export async function POST(request: NextRequest) {
 
       const selection = parseTelegramBuyArguments(args);
       if (!selection || selection.productNumber > products.length) {
-        await reply(chatId, "Usage: /buy NUMBER [QTY]\\nExample: /buy 2 3\\nSend /catalog to see product numbers.");
+        await reply(chatId, "Usage: /buy NUMBER [QTY]\nExample: /buy 2 3\nSend /catalog to see product numbers.");
         return NextResponse.json({ok: true});
       }
       const {productNumber, quantity} = selection;
