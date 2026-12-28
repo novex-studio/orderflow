@@ -29,7 +29,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Server-side membership and role-checking helpers.
 - Organization creation with the creator assigned the Owner role.
 - Active workspace selector backed by an HTTP-only cookie and server-side membership validation.
-- Strict per-endpoint authentication rate limits; when both Upstash REST environment variables are present, counters use shared Redis storage across serverless instances. Sessions continue to be stored in PostgreSQL as well.
+- Strict per-endpoint authentication rate limits, including verification-email resend throttling; when both Upstash REST environment variables are present, counters use shared Redis storage across serverless instances. Sessions continue to be stored in PostgreSQL as well.
 
 ### Business operations
 - Tenant-scoped product and customer CRUD with server-side authorization.
