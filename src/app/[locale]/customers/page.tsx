@@ -6,20 +6,26 @@ import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace} from "@/lib/workspace-access";
 import {createCustomer, updateCustomer, deleteCustomer} from "@/app/actions/customers";
 
-type Props = {searchParams: Promise<{error?: string;q?:string}>};
+type Props = {searchParams: Promise<{error?: string;q?:string;page?:string}>};
+
+function buildCustomersPageUrl(q:string,page:number){const params=new URLSearchParams();if(q)params.set("q",q);params.set("page",String(page));return `?${params.toString()}`;}
 
 export default async function CustomersPage({searchParams}: Props) {
   const [t, locale, workspace, query] = await Promise.all([getTranslations(),getLocale(),getActiveWorkspace("VIEWER"),searchParams]);
-  const ru=locale==="ru",q=query.q?.trim()??"";
+  const ru=locale==="ru",q=query.q?.trim()??"",requestedPage=Math.max(1,Math.min(10000,Number.parseInt(query.page??"1",10)||1));
   if(!workspace) return <><PageHeading title={t("customers.title")} subtitle={t("customers.subtitle")}/><div className="surface rounded-2xl p-8 text-center"><h2 className="font-semibold">{ru?"Сначала создайте компанию":"Create a workspace first"}</h2><Link href="/workspaces/new" className="mt-5 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold">{ru?"Создать компанию":"Create workspace"}</Link></div></>;
-  const customers=await prisma.customer.findMany({where:{organizationId:workspace.organization.id,...(q?{OR:[{name:{contains:q,mode:"insensitive"}},{email:{contains:q,mode:"insensitive"}},{phone:{contains:q,mode:"insensitive"}}]}:{})},orderBy:{createdAt:"desc"},take:100});
+  const customerWhere={organizationId:workspace.organization.id,...(q?{OR:[{name:{contains:q,mode:"insensitive"}},{email:{contains:q,mode:"insensitive"}},{phone:{contains:q,mode:"insensitive"}}]}:{})};
+  const totalCustomers=await prisma.customer.count({where:customerWhere});
+  const totalPages=Math.max(1,Math.ceil(totalCustomers/50));
+  const page=Math.min(requestedPage,totalPages);
+  const customers=await prisma.customer.findMany({where:customerWhere,orderBy:{createdAt:"desc"},skip:(page-1)*50,take:50});
   const canWrite=["OWNER","ADMIN","MANAGER"].includes(workspace.membership.role);
   const canDelete=["OWNER","ADMIN"].includes(workspace.membership.role);
   const errors:Record<string,string>={forbidden:ru?"Недостаточно прав.":"You don't have permission.",invalid:ru?"Проверьте имя и email.":"Check the name and email.",notfound:ru?"Клиент не найден.":"Customer not found.",used:ru?"Нельзя удалить клиента с историей заказов.":"Customers with order history cannot be deleted."};
   return <>
     <PageHeading title={t("customers.title")} subtitle={t("customers.subtitle")}/>
     {query.error&&<p role="alert" className="mb-5 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300">{errors[query.error]??query.error}</p>}
-    <div className="mb-6 flex items-center justify-between"><div><p className="text-sm font-medium">{workspace.organization.name}</p><p className="text-xs text-zinc-500">{customers.length} {ru?"клиентов":"customers"}</p></div><span className="rounded-full border border-line px-3 py-1 text-[10px] uppercase tracking-wider text-zinc-500">{workspace.membership.role}</span></div>
+    <div className="mb-6 flex items-center justify-between"><div><p className="text-sm font-medium">{workspace.organization.name}</p><p className="text-xs text-zinc-500">{totalCustomers} {ru?"клиентов":"customers"}</p></div><span className="rounded-full border border-line px-3 py-1 text-[10px] uppercase tracking-wider text-zinc-500">{workspace.membership.role}</span></div>
     {canWrite&&<section className="surface mb-6 rounded-2xl p-5 md:p-6"><div className="mb-4 flex items-center gap-2"><Plus size={16} className="text-accent"/><h2 className="text-sm font-semibold">{ru?"Добавить клиента":"Add customer"}</h2></div><form action={createCustomer} className="grid gap-3 md:grid-cols-2">
       <input type="hidden" name="locale" value={locale}/><input type="hidden" name="organizationId" value={workspace.organization.id}/>
       <label className="text-xs text-zinc-400">{ru?"Имя":"Name"}<input name="name" required minLength={2} maxLength={120} className="mt-1.5 w-full rounded-lg border border-line bg-[#0b0b0e] px-3 py-2.5 text-sm text-white outline-none focus:border-accent"/></label>
@@ -39,6 +45,7 @@ export default async function CustomersPage({searchParams}: Props) {
         </form>:<div><p className="text-sm font-medium">{customer.name}</p><p className="mt-1 text-xs text-zinc-500">{customer.email??"—"} · {customer.phone??"—"}</p></div>}
         {canDelete&&<form action={deleteCustomer} className="flex justify-end"><input type="hidden" name="locale" value={locale}/><input type="hidden" name="organizationId" value={workspace.organization.id}/><input type="hidden" name="id" value={customer.id}/><button aria-label={ru?"Удалить клиента":"Delete customer"} className="rounded-lg border border-line p-2 text-zinc-500 hover:border-red-500/40 hover:text-red-300"><Trash2 size={14}/></button></form>}
       </div>)}</div>}
+      <div className="flex items-center justify-between border-t border-line px-5 py-4 text-xs text-zinc-400"><span>{ru?`Страница ${page} из ${totalPages}`:`Page ${page} of ${totalPages}`}</span><div className="flex gap-2">{page>1&&<a href={buildCustomersPageUrl(q,page-1)} className="rounded-lg border border-line px-3 py-2 hover:text-white">{ru?"Назад":"Previous"}</a>}{page<totalPages&&<a href={buildCustomersPageUrl(q,page+1)} className="rounded-lg border border-line px-3 py-2 hover:text-white">{ru?"Далее":"Next"}</a>}</div></div>
     </section>
   </>;
 }
