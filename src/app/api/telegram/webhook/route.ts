@@ -301,22 +301,29 @@ export async function POST(request: NextRequest) {
       await replyAfterCommit(chatId, `Order received!\n${createdOrder.orderNumber}\n${quantity} × ${product.name}\nTotal: ${total}\nThe company will contact you to confirm the order.`);
 
       // Notify linked workspace staff in Telegram when a staff Telegram identity exists.
-      const staffChats = await prisma.telegramIdentity.findMany({
-        where: {
-          organizationId: identity.organizationId,
-          membershipId: {not: null},
-          chatId: {not: null},
-          telegramUserId: {not: String(telegramUserId)}
-        },
-        select: {chatId: true}
-      });
-      await Promise.allSettled(staffChats.flatMap(staff => staff.chatId ? [
-        telegram("sendMessage", {
-          chat_id: Number(staff.chatId),
-          text: `New Telegram order ${createdOrder.orderNumber}: ${quantity} × ${product.name} — ${total}`,
-          disable_web_page_preview: true
-        })
-      ] : []));
+      try {
+        const staffChats = await prisma.telegramIdentity.findMany({
+          where: {
+            organizationId: identity.organizationId,
+            membershipId: {not: null},
+            chatId: {not: null},
+            telegramUserId: {not: String(telegramUserId)}
+          },
+          select: {chatId: true}
+        });
+        await Promise.allSettled(staffChats.flatMap(staff => staff.chatId ? [
+          telegram("sendMessage", {
+            chat_id: Number(staff.chatId),
+            text: `New Telegram order ${createdOrder.orderNumber}: ${quantity} × ${product.name} — ${total}`,
+            disable_web_page_preview: true
+          })
+        ] : []));
+      } catch (error) {
+        // Notification delivery is best-effort; the committed order must not be replayed.
+        console.error("[telegram-webhook] Staff notification lookup failed", {
+          error: error instanceof Error ? error.message : "UNKNOWN_ERROR"
+        });
+      }
       return NextResponse.json({ok: true});
     }
 
