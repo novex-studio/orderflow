@@ -10,7 +10,21 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: orderflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d orderflow"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/orderflow?schema=public
     steps:
@@ -31,8 +45,12 @@ jobs:
         run: npm install
       - name: Validate Prisma schema
         run: npm run db:validate
+      - name: Prepare isolated integration database
+        run: npx prisma db push --skip-generate
       - name: Unit and security primitive tests
         run: npm test
+      - name: Tenant isolation integration tests
+        run: npm run test:integration
       - name: TypeScript
         run: npm run typecheck
       - name: ESLint
