@@ -38,7 +38,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Orders with up to 30 distinct product lines, server-calculated totals, status updates, event history and idempotent form submissions.
 - Orders, products and customers use 50-row pagination while preserving active search and filter parameters.
 - Role permissions: Viewer read-only; Manager create/update; Admin and Owner may also delete.
-- Live dashboard and analytics, including completed order value grouped by the actual completion timestamp (not order creation date or payment revenue), and tenant-scoped CSV export with created/completed timestamps.
+- Live dashboard and analytics, including completed order value grouped by the actual completion timestamp and each workspace's IANA timezone (not order creation date or payment revenue), and tenant-scoped CSV export with created/completed timestamps.
 - CSV export escapes quotes and neutralizes spreadsheet formula prefixes, including values preceded by whitespace.
 - In-app notifications for Owners, Admins and Managers when a new order is placed.
 - Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry); sensitive team mutations re-check the actor's current membership role inside the database transaction, and reissued invitations invalidate their previous tokens.
