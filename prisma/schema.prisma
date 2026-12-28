@@ -179,6 +179,7 @@ model OrderEvent {
   orderId        String
   actorMembershipId String?
   type              String
+  telegramUpdateId  String?      @unique
   payload           Json?
   createdAt         DateTime     @default(now())
   organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
