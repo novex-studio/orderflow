@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {PrismaClient} from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+test("PostgreSQL enforces tenant boundaries on composite relations", async () => {
+  const suffix = randomUUID();
+  const orgA = await prisma.organization.create({
+    data: {name: "Tenant A", slug: `tenant-a-${suffix}`}
+  });
+  const orgB = await prisma.organization.create({
+    data: {name: "Tenant B", slug: `tenant-b-${suffix}`}
+  });
+
+  try {
+    const categoryB = await prisma.category.create({
+      data: {organizationId: orgB.id, name: "Private category", slug: `private-${suffix}`}
+    });
+    const productA = await prisma.product.create({
+      data: {organizationId: orgA.id, name: "Product A", sku: `SKU-${suffix}`, priceAmount: 1250}
+    });
+    const productB = await prisma.product.create({
+      data: {organizationId: orgB.id, name: "Product B", sku: `SKU-${suffix}`, priceAmount: 2500}
+    });
+    const customerB = await prisma.customer.create({
+      data: {organizationId: orgB.id, name: "Private customer"}
+    });
+    const orderA = await prisma.order.create({
+      data: {organizationId: orgA.id, orderNumber: `ORD-A-${suffix}`}
+    });
+
+    const visibleProducts = await prisma.product.findMany({
+      where: {organizationId: orgA.id},
+      select: {id: true}
+    });
+    assert.deepEqual(visibleProducts.map(({id}) => id), [productA.id]);
+
+    await assert.rejects(
+      prisma.product.create({
+        data: {
+          organizationId: orgA.id,
+          categoryId: categoryB.id,
+          name: "Cross-tenant category reference",
+          priceAmount: 100
+        }
+      }),
+      (error) => error?.code === "P2003"
+    );
+
+    await assert.rejects(
+      prisma.order.create({
+        data: {
+          organizationId: orgA.id,
+          customerId: customerB.id,
+          orderNumber: `ORD-CROSS-${suffix}`
+        }
+      }),
+      (error) => error?.code === "P2003"
+    );
+
+    await assert.rejects(
+      prisma.orderItem.create({
+        data: {
+          organizationId: orgA.id,
+          orderId: orderA.id,
+          productId: productB.id,
+          nameSnapshot: productB.name,
+          unitPriceAmount: productB.priceAmount,
+          quantity: 1,
+          lineTotalAmount: productB.priceAmount
+        }
+      }),
+      (error) => error?.code === "P2003"
+    );
+
+    const sameSkuInOtherTenant = await prisma.product.findFirst({
+      where: {organizationId: orgB.id, sku: `SKU-${suffix}`}
+    });
+    assert.equal(sameSkuInOtherTenant?.id, productB.id);
+  } finally {
+    await prisma.organization.deleteMany({
+      where: {id: {in: [orgA.id, orgB.id]}}
+    });
+  }
+});
+
+test.after(async () => {
+  await prisma.$disconnect();
+});
