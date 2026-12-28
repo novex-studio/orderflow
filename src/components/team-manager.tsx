@@ -18,7 +18,8 @@ export function TeamManager({locale, organizationId, members, invitations, canMa
     INVALID_INPUT:ru?"Проверьте адрес электронной почты.":"Enter a valid email address.",
     ROLE_FORBIDDEN:ru?"Только владелец может приглашать администраторов.":"Only the owner can invite admins.",
     ALREADY_MEMBER:ru?"Этот пользователь уже в команде.":"This user is already a member.",
-    EMAIL_NOT_CONFIGURED:ru?"Приглашения недоступны: сначала настройте подтверждённую почту.":"Invitations are disabled until verified email delivery is configured."
+    EMAIL_NOT_CONFIGURED:ru?"Приглашения недоступны: сначала настройте подтверждённую почту.":"Invitations are disabled until verified email delivery is configured.",
+    RATE_LIMITED:ru?"Слишком много приглашений. Попробуйте позже.":"Too many invitations. Try again later."
   };
   function invite(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setError("");setLink("");setEmailSent(false);
