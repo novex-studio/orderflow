@@ -1,133 +1,270 @@
-import {NextRequest,NextResponse} from "next/server";
+import {NextRequest, NextResponse} from "next/server";
+import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
 type TelegramMessage = {
   text?: string;
-  chat?: {id:number};
-  from?: {id:number;username?:string};
+  chat?: {id: number};
+  from?: {id: number; username?: string};
 };
-type TelegramUpdate = {message?:TelegramMessage};
+type TelegramUpdate = {update_id?: number; message?: TelegramMessage};
 
-async function telegram(method:string,payload:Record<string,unknown>) {
-  const token=process.env.TELEGRAM_BOT_TOKEN;
-  if(!token) throw new Error("TELEGRAM_NOT_CONFIGURED");
-  const response=await fetch(`https://api.telegram.org/bot${token}/${method}`,{
-    method:"POST",
-    headers:{"content-type":"application/json"},
-    body:JSON.stringify(payload),
-    cache:"no-store"
+async function telegram(method: string, payload: Record<string, unknown>) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) throw new Error("TELEGRAM_NOT_CONFIGURED");
+  const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: "POST",
+    headers: {"content-type": "application/json"},
+    body: JSON.stringify(payload),
+    cache: "no-store"
   });
-  const result=await response.json().catch(()=>null) as {ok?:boolean;error_code?:number;description?:string}|null;
-  if(!response.ok || !result?.ok) {
+  const result = await response.json().catch(() => null) as {ok?: boolean; error_code?: number; description?: string} | null;
+  if (!response.ok || !result?.ok) {
     console.error("[telegram-webhook] Telegram API rejected request", {
       method,
-      status:response.status,
-      errorCode:result?.error_code??null,
-      description:result?.description??"Invalid Telegram API response"
+      status: response.status,
+      errorCode: result?.error_code ?? null,
+      description: result?.description ?? "Invalid Telegram API response"
     });
-    throw new Error(`TELEGRAM_API_ERROR_${result?.error_code??response.status}`);
+    throw new Error(`TELEGRAM_API_ERROR_${result?.error_code ?? response.status}`);
   }
   return result;
 }
 
-async function reply(chatId:number,text:string) {
-  return telegram("sendMessage",{chat_id:chatId,text,disable_web_page_preview:true});
+async function reply(chatId: number, text: string) {
+  return telegram("sendMessage", {chat_id: chatId, text, disable_web_page_preview: true});
 }
 
-export async function POST(request:NextRequest) {
-  const secret=process.env.TELEGRAM_WEBHOOK_SECRET;
-  if(!secret) return NextResponse.json({error:"Webhook is not configured"},{status:503});
-  if(request.headers.get("x-telegram-bot-api-secret-token")!==secret) {
-    return NextResponse.json({error:"Unauthorized"},{status:401});
+async function replyAfterCommit(chatId: number, text: string) {
+  try {
+    await reply(chatId, text);
+  } catch (error) {
+    // The order is already committed. Do not return 5xx and cause Telegram to replay it.
+    console.error("[telegram-webhook] Order confirmation delivery failed", {
+      error: error instanceof Error ? error.message : "UNKNOWN_ERROR"
+    });
+  }
+}
+
+function formatPrice(amount: number, currency: string, locale: string) {
+  return new Intl.NumberFormat(locale === "ru" ? "ru-RU" : "en-US", {
+    style: "currency", currency
+  }).format(amount / 100);
+}
+
+export async function POST(request: NextRequest) {
+  const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (!secret) return NextResponse.json({error: "Webhook is not configured"}, {status: 503});
+  if (request.headers.get("x-telegram-bot-api-secret-token") !== secret) {
+    return NextResponse.json({error: "Unauthorized"}, {status: 401});
   }
 
-  let update:TelegramUpdate;
-  try { update=await request.json() as TelegramUpdate; }
-  catch { return NextResponse.json({ok:true}); }
+  let update: TelegramUpdate;
+  try { update = await request.json() as TelegramUpdate; }
+  catch { return NextResponse.json({ok: true}); }
 
-  const message=update.message;
-  const chatId=message?.chat?.id;
-  const telegramUserId=message?.from?.id;
-  const text=message?.text?.trim()??"";
-  if(!chatId||!telegramUserId||!text) return NextResponse.json({ok:true});
+  const message = update.message;
+  const chatId = message?.chat?.id;
+  const telegramUserId = message?.from?.id;
+  const text = message?.text?.trim() ?? "";
+  if (chatId === undefined || telegramUserId === undefined || !text) {
+    return NextResponse.json({ok: true});
+  }
 
   try {
-    const [command,...args]=text.split(/\s+/);
-    const normalized=command.split("@")[0].toLowerCase();
+    const [command, ...args] = text.split(/\s+/);
+    const normalized = command.split("@")[0].toLowerCase();
 
-    if(normalized==="/start") {
-      const payload=args[0]??"";
-      const match=payload.match(/^shop_([a-z0-9][a-z0-9-]{1,60})$/i);
-      if(!match) {
-        await reply(chatId,"Welcome to OrderFlow. Open a company's Telegram link to view its catalog.");
-        return NextResponse.json({ok:true});
+    if (normalized === "/start") {
+      const payload = args[0] ?? "";
+      const match = payload.match(/^shop_([a-z0-9][a-z0-9-]{1,60})$/i);
+      if (!match) {
+        await reply(chatId, "Welcome to OrderFlow. Open a company's Telegram link to view its catalog.");
+        return NextResponse.json({ok: true});
       }
-      const organization=await prisma.organization.findUnique({
-        where:{slug:match[1]},
-        select:{id:true,name:true,slug:true}
+      const organization = await prisma.organization.findUnique({
+        where: {slug: match[1]},
+        select: {id: true, name: true}
       });
-      if(!organization) {
-        await reply(chatId,"This company link is invalid or no longer active.");
-        return NextResponse.json({ok:true});
+      if (!organization) {
+        await reply(chatId, "This company link is invalid or no longer active.");
+        return NextResponse.json({ok: true});
       }
       await prisma.telegramIdentity.upsert({
-        where:{organizationId_telegramUserId:{organizationId:organization.id,telegramUserId:String(telegramUserId)}},
-        create:{organizationId:organization.id,telegramUserId:String(telegramUserId),chatId:String(chatId),username:message?.from?.username??null},
-        update:{chatId:String(chatId),username:message?.from?.username??null,linkedAt:new Date()}
+        where: {organizationId_telegramUserId: {organizationId: organization.id, telegramUserId: String(telegramUserId)}},
+        create: {
+          organizationId: organization.id,
+          telegramUserId: String(telegramUserId),
+          chatId: String(chatId),
+          username: message?.from?.username ?? null
+        },
+        update: {chatId: String(chatId), username: message?.from?.username ?? null, linkedAt: new Date()}
       });
-      await reply(chatId,`You are connected to ${organization.name}. Send /catalog to browse available products.`);
-      return NextResponse.json({ok:true});
+      await reply(chatId, `You are connected to ${organization.name}. Send /catalog to browse products, then /buy NUMBER [QTY] to order.`);
+      return NextResponse.json({ok: true});
     }
 
-    if(normalized==="/catalog") {
-      const identity=await prisma.telegramIdentity.findFirst({
-        where:{telegramUserId:String(telegramUserId),chatId:String(chatId)},
-        orderBy:{linkedAt:"desc"},
-        include:{organization:{select:{name:true,currency:true,locale:true}}}
+    if (normalized === "/catalog" || normalized === "/buy") {
+      const identity = await prisma.telegramIdentity.findFirst({
+        where: {telegramUserId: String(telegramUserId), chatId: String(chatId)},
+        orderBy: {linkedAt: "desc"},
+        include: {organization: {select: {id: true, name: true, currency: true, locale: true}}}
       });
-      if(!identity) {
-        await reply(chatId,"First open your company's OrderFlow link to connect: t.me/YourBot?start=shop_your-company");
-        return NextResponse.json({ok:true});
+      if (!identity) {
+        await reply(chatId, "First open your company's OrderFlow link to connect: t.me/YourBot?start=shop_your-company");
+        return NextResponse.json({ok: true});
       }
-      const products=await prisma.product.findMany({
-        where:{organizationId:identity.organizationId,active:true},
-        select:{name:true,description:true,priceAmount:true,currency:true},
-        orderBy:{name:"asc"},
-        take:30
+
+      const products = await prisma.product.findMany({
+        where: {organizationId: identity.organizationId, active: true},
+        select: {id: true, name: true, description: true, priceAmount: true, currency: true},
+        orderBy: {name: "asc"},
+        take: 30
       });
-      if(products.length===0) {
-        await reply(chatId,`${identity.organization.name}: the catalog is empty for now.`);
-        return NextResponse.json({ok:true});
+
+      if (normalized === "/catalog") {
+        if (products.length === 0) {
+          await reply(chatId, `${identity.organization.name}: the catalog is empty for now.`);
+          return NextResponse.json({ok: true});
+        }
+        const lines = products.map((product, index) => {
+          const price = formatPrice(product.priceAmount, product.currency, identity.organization.locale);
+          return `${index + 1}. ${product.name} — ${price}${product.description ? `\n   ${product.description.slice(0, 120)}` : ""}`;
+        });
+        const header = `${identity.organization.name} — catalog\nOrder with: /buy NUMBER [QTY]\n\n`;
+        const chunks: string[] = [];
+        let chunk = header;
+        for (const line of lines) {
+          if ((chunk + line + "\n").length > 3500) {
+            chunks.push(chunk);
+            chunk = "";
+          }
+          chunk += line + "\n";
+        }
+        if (chunk) chunks.push(chunk);
+        for (const part of chunks) await reply(chatId, part);
+        return NextResponse.json({ok: true});
       }
-      const lines=products.map(product=>{
-        const price=new Intl.NumberFormat(identity.organization.locale==="ru"?"ru-RU":"en-US",{style:"currency",currency:product.currency}).format(product.priceAmount/100);
-        return `• ${product.name} — ${price}${product.description?`\n  ${product.description.slice(0,120)}`:""}`;
+
+      const productNumber = Number(args[0]);
+      const quantity = args[1] === undefined ? 1 : Number(args[1]);
+      if (!Number.isInteger(productNumber) || productNumber < 1 || productNumber > products.length ||
+          !Number.isInteger(quantity) || quantity < 1 || quantity > 99 || args.length > 2) {
+        await reply(chatId, "Usage: /buy NUMBER [QTY]\nExample: /buy 2 3\nSend /catalog to see product numbers.");
+        return NextResponse.json({ok: true});
+      }
+
+      const product = products[productNumber - 1];
+      if (product.currency !== identity.organization.currency) {
+        await reply(chatId, "This product uses a different currency than the workspace. Please contact the company.");
+        return NextResponse.json({ok: true});
+      }
+      const totalAmount = product.priceAmount * quantity;
+      if (!Number.isSafeInteger(totalAmount) || totalAmount < 0) {
+        await reply(chatId, "This order total is invalid. Please contact the company.");
+        return NextResponse.json({ok: true});
+      }
+
+      const orderNumber = `ORD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const updateId = Number.isSafeInteger(update.update_id) ? String(update.update_id) : null;
+      let createdOrder: {id: string; orderNumber: string};
+      try {
+        createdOrder = await prisma.$transaction(async tx => {
+          const order = await tx.order.create({
+            data: {
+              organizationId: identity.organizationId,
+              orderNumber,
+              status: "PENDING",
+              currency: product.currency,
+              subtotalAmount: totalAmount,
+              totalAmount,
+              note: `Telegram order from @${message?.from?.username ?? "customer"}`,
+              items: {create: [{
+                organizationId: identity.organizationId,
+                productId: product.id,
+                nameSnapshot: product.name,
+                unitPriceAmount: product.priceAmount,
+                quantity,
+                lineTotalAmount: totalAmount
+              }]}
+            },
+            select: {id: true, orderNumber: true}
+          });
+          await tx.orderEvent.create({
+            data: {
+              organizationId: identity.organizationId,
+              orderId: order.id,
+              type: "ORDER_CREATED",
+              telegramUpdateId: updateId,
+              payload: {
+                source: "TELEGRAM",
+                telegramUserId: String(telegramUserId),
+                telegramUsername: message?.from?.username ?? null,
+                quantity
+              } as Prisma.InputJsonValue
+            }
+          });
+          const recipients = await tx.membership.findMany({
+            where: {organizationId: identity.organizationId, role: {in: ["OWNER", "ADMIN", "MANAGER"]}},
+            select: {id: true}
+          });
+          if (recipients.length) {
+            await tx.notification.createMany({
+              data: recipients.map(recipient => ({
+                organizationId: identity.organizationId,
+                recipientMembershipId: recipient.id,
+                type: "ORDER_CREATED",
+                title: "New Telegram order",
+                body: `${order.orderNumber} · ${quantity} × ${product.name}`
+              }))
+            });
+          }
+          return order;
+        });
+      } catch (error) {
+        if (updateId) {
+          const alreadyProcessed = await prisma.orderEvent.findUnique({where: {telegramUpdateId: updateId}, select: {id: true}});
+          if (alreadyProcessed) return NextResponse.json({ok: true});
+        }
+        throw error;
+      }
+
+      const total = formatPrice(totalAmount, product.currency, identity.organization.locale);
+      await replyAfterCommit(chatId, `Order received!\n${createdOrder.orderNumber}\n${quantity} × ${product.name}\nTotal: ${total}\nThe company will contact you to confirm the order.`);
+
+      // Notify linked workspace staff in Telegram when a staff Telegram identity exists.
+      const staffChats = await prisma.telegramIdentity.findMany({
+        where: {
+          organizationId: identity.organizationId,
+          membershipId: {not: null},
+          chatId: {not: null},
+          telegramUserId: {not: String(telegramUserId)}
+        },
+        select: {chatId: true}
       });
-      const chunks:string[]=[];
-      let chunk=`${identity.organization.name} — catalog\n\n`;
-      for(const line of lines) {
-        if((chunk+line+"\n").length>3500) {chunks.push(chunk);chunk="";}
-        chunk+=line+"\n";
-      }
-      if(chunk) chunks.push(chunk);
-      for(const part of chunks) await reply(chatId,part);
-      return NextResponse.json({ok:true});
+      await Promise.allSettled(staffChats.flatMap(staff => staff.chatId ? [
+        telegram("sendMessage", {
+          chat_id: Number(staff.chatId),
+          text: `New Telegram order ${createdOrder.orderNumber}: ${quantity} × ${product.name} — ${total}`,
+          disable_web_page_preview: true
+        })
+      ] : []));
+      return NextResponse.json({ok: true});
     }
 
-    if(normalized==="/help") {
-      await reply(chatId,"Commands:\n/catalog — browse the connected company's active catalog\n/start — connect using a company link");
-      return NextResponse.json({ok:true});
+    if (normalized === "/help") {
+      await reply(chatId, "Commands:\n/catalog — browse the connected company's active catalog\n/buy NUMBER [QTY] — place an order\n/start — connect using a company link");
+      return NextResponse.json({ok: true});
     }
 
-    await reply(chatId,"Unknown command. Send /help to see available commands.");
+    await reply(chatId, "Unknown command. Send /help to see available commands.");
   } catch (error) {
-    // Log a sanitized diagnostic; never log bot tokens, webhook secrets, or update payloads.
     console.error("[telegram-webhook] Update failed", {
       error: error instanceof Error ? error.message : "UNKNOWN_ERROR"
     });
-    return NextResponse.json({ok:false},{status:500});
+    return NextResponse.json({ok: false}, {status: 500});
   }
-  return NextResponse.json({ok:true});
+  return NextResponse.json({ok: true});
 }
