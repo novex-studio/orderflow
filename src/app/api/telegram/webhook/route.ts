@@ -2,7 +2,7 @@ import {NextRequest, NextResponse} from "next/server";
 import {createHash, randomUUID} from "node:crypto";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
-import {calculateTelegramLineTotal, isValidTelegramUpdateId, parseTelegramBuyArguments} from "@/lib/telegram-order";
+import {calculateTelegramLineTotal, isPrivateTelegramChat, isValidTelegramUpdateId, parseTelegramBuyArguments} from "@/lib/telegram-order";
 import {consumeRateLimit} from "@/lib/action-rate-limit";
 
 export const runtime = "nodejs";
@@ -86,6 +86,10 @@ export async function POST(request: NextRequest) {
   try {
     const [command, ...args] = text.split(/\s+/);
     const normalized = command.split("@")[0].toLowerCase();
+    if (["/start", "/catalog", "/buy"].includes(normalized) && !isPrivateTelegramChat(message?.chat?.type)) {
+      // Customer catalogs and order details must never be exposed in group chats.
+      return NextResponse.json({ok: true});
+    }
 
     if (normalized === "/link") {
       if (message?.chat?.type !== "private") {
