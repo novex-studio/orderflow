@@ -39,7 +39,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Live dashboard and analytics, including completed order value (not payment revenue) and tenant-scoped CSV export.
 - CSV export escapes quotes and neutralizes spreadsheet formula prefixes, including values preceded by whitespace.
 - In-app notifications for Owners, Admins and Managers when a new order is placed.
-- Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry); sensitive team mutations re-check the actor's current membership role inside the database transaction.
+- Team management with role-aware member updates/removal and single-use email-bound invitation links (7-day expiry); sensitive team mutations re-check the actor's current membership role inside the database transaction, and reissued invitations invalidate their previous tokens.
 - Accepting a workspace invitation switches the active workspace to the newly joined organization.
 - Workspace invitations are sent through Resend when configured; a manual copyable link remains available if delivery is unavailable.
 - Workspace activity timeline combining order events and audit records for invitations, membership and catalog changes.
