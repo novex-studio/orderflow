@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   canChangeMemberRole,
   canInviteRole,
+  canManageInvitation,
   canRemoveMember
 } from "../src/lib/team-policy.ts";
 
@@ -45,4 +46,14 @@ test("admins can manage managers and viewers; owners can manage all non-owners",
   }
   assert.equal(canChangeMemberRole("OWNER", "owner", "MANAGER", "target", "ADMIN"), true);
   assert.equal(canRemoveMember("OWNER", "owner", "VIEWER", "target"), true);
+});
+
+test("only owners can manage administrator invitations", () => {
+  for (const actor of ["VIEWER", "MANAGER", "ADMIN"]) {
+    assert.equal(canManageInvitation(actor, "ADMIN"), false);
+  }
+  assert.equal(canManageInvitation("OWNER", "ADMIN"), true);
+  assert.equal(canManageInvitation("ADMIN", "MANAGER"), true);
+  assert.equal(canManageInvitation("ADMIN", "VIEWER"), true);
+  assert.equal(canManageInvitation("OWNER", "OWNER"), false);
 });
