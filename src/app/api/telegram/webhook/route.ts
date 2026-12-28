@@ -210,11 +210,11 @@ export async function POST(request: NextRequest) {
           await reply(chatId, `${identity.organization.name}: the catalog is empty for now.`);
           return NextResponse.json({ok: true});
         }
-        const lines = products.map((product, index) => {
+        const lines = products.map(product => {
           const price = formatPrice(product.priceAmount, product.currency, identity.organization.locale);
-          return `${index + 1}. ${product.name} — ${price}${product.description ? `\n   ${product.description.slice(0, 120)}` : ""}`;
+          return `${product.name} — ${price}\nID: ${product.id}${product.description ? `\n   ${product.description.slice(0, 120)}` : ""}`;
         });
-        const header = `${identity.organization.name} — catalog\nOrder with: /buy NUMBER [QTY]\n\n`;
+        const header = `${identity.organization.name} — catalog\nOrder with: /buy PRODUCT_ID [QTY]\n\n`;
         const chunks: string[] = [];
         let chunk = header;
         for (const line of lines) {
@@ -230,8 +230,8 @@ export async function POST(request: NextRequest) {
       }
 
       const selection = parseTelegramBuyArguments(args);
-      if (!selection || selection.productNumber > products.length) {
-        await reply(chatId, "Usage: /buy NUMBER [QTY]\nExample: /buy 2 3\nSend /catalog to see product numbers.");
+      if (!selection) {
+        await reply(chatId, "Usage: /buy PRODUCT_ID [QTY]\nExample: /buy clxProduct_123 2\nSend /catalog to see product IDs.");
         return NextResponse.json({ok: true});
       }
       if (!isValidTelegramUpdateId(update.update_id)) {
