@@ -1,9 +1,6 @@
 name: Provision database schema
 
 on:
-  push:
-    branches:
-      - feat/orderflow-team-audit
   workflow_dispatch:
     inputs:
       confirm:
@@ -16,16 +13,17 @@ permissions:
 
 jobs:
   push-schema:
-    if: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[apply-db]')) || (github.event_name == 'workflow_dispatch' && inputs.confirm == 'PUSH') }}
+    if: ${{ inputs.confirm == 'PUSH' }}
     runs-on: ubuntu-latest
+    environment: database-migrations
     steps:
       - name: Configure Git object format
         run: git config --global init.defaultObjectFormat sha256
 
-      - name: Checkout
+      - name: Checkout selected branch
         uses: actions/checkout@v4
         with:
-          ref: feat/orderflow-team-audit
+          ref: ${{ github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
