@@ -1,4 +1,5 @@
 import {getLocale, getTranslations} from "next-intl/server";
+import {Prisma} from "@prisma/client";
 import {Users, Plus, Trash2} from "lucide-react";
 import {PageHeading} from "@/components/page-heading";
 import {Link} from "@/i18n/navigation";
@@ -14,7 +15,7 @@ export default async function CustomersPage({searchParams}: Props) {
   const [t, locale, workspace, query] = await Promise.all([getTranslations(),getLocale(),getActiveWorkspace("VIEWER"),searchParams]);
   const ru=locale==="ru",q=query.q?.trim()??"",requestedPage=Math.max(1,Math.min(10000,Number.parseInt(query.page??"1",10)||1));
   if(!workspace) return <><PageHeading title={t("customers.title")} subtitle={t("customers.subtitle")}/><div className="surface rounded-2xl p-8 text-center"><h2 className="font-semibold">{ru?"Сначала создайте компанию":"Create a workspace first"}</h2><Link href="/workspaces/new" className="mt-5 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold">{ru?"Создать компанию":"Create workspace"}</Link></div></>;
-  const customerWhere={organizationId:workspace.organization.id,...(q?{OR:[{name:{contains:q,mode:"insensitive"}},{email:{contains:q,mode:"insensitive"}},{phone:{contains:q,mode:"insensitive"}}]}:{})};
+  const customerWhere:Prisma.CustomerWhereInput={organizationId:workspace.organization.id,...(q?{OR:[{name:{contains:q,mode:"insensitive"}},{email:{contains:q,mode:"insensitive"}},{phone:{contains:q,mode:"insensitive"}}]}:{})};
   const totalCustomers=await prisma.customer.count({where:customerWhere});
   const totalPages=Math.max(1,Math.ceil(totalCustomers/50));
   const page=Math.min(requestedPage,totalPages);
