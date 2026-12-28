@@ -202,32 +202,53 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ok: true});
       }
 
-      const products = await prisma.product.findMany({
-        where: {organizationId: identity.organizationId, active: true},
-        select: {id: true, name: true, description: true, priceAmount: true, currency: true},
-        orderBy: {name: "asc"},
-        take: 30
-      });
-
       if (normalized === "/catalog") {
-        if (products.length === 0) {
+        const pageText = args[0] ?? "1";
+        if (args.length > 1 || !/^\\d+$/.test(pageText)) {
+          await reply(chatId, "Usage: /catalog [PAGE]");
+          return NextResponse.json({ok: true});
+        }
+        const page = Number(pageText);
+        if (!Number.isSafeInteger(page) || page < 1 || page > 10000) {
+          await reply(chatId, "Choose a catalog page from 1 to 10000.");
+          return NextResponse.json({ok: true});
+        }
+        const totalProducts = await prisma.product.count({where: {organizationId: identity.organizationId, active: true}});
+        if (totalProducts === 0) {
           await reply(chatId, `${identity.organization.name}: the catalog is empty for now.`);
           return NextResponse.json({ok: true});
         }
+        const totalPages = Math.ceil(totalProducts / 30);
+        if (page > totalPages) {
+          await reply(chatId, `There are only ${totalPages} catalog page(s). Send /catalog ${totalPages}.`);
+          return NextResponse.json({ok: true});
+        }
+        const products = await prisma.product.findMany({
+          where: {organizationId: identity.organizationId, active: true},
+          select: {id: true, name: true, description: true, priceAmount: true, currency: true},
+          orderBy: {name: "asc"},
+          skip: (page - 1) * 30,
+          take: 30
+        });
         const lines = products.map(product => {
           const price = formatPrice(product.priceAmount, product.currency, identity.organization.locale);
-          return `${product.name} — ${price}\nID: ${product.id}${product.description ? `\n   ${product.description.slice(0, 120)}` : ""}`;
+          return `${product.name} — ${price}\\nID: ${product.id}${product.description ? `\\n   ${product.description.slice(0, 120)}` : ""}`;
         });
-        const header = `${identity.organization.name} — catalog\nOrder with: /buy PRODUCT_ID [QTY]\n\n`;
+        const navigation = [
+          page > 1 ? `Previous: /catalog ${page - 1}` : null,
+          page < totalPages ? `Next: /catalog ${page + 1}` : null
+        ].filter(Boolean).join("\\n");
+        const header = `${identity.organization.name} — catalog (${page}/${totalPages})\\nOrder with: /buy PRODUCT_ID [QTY]\\n\\n`;
         const chunks: string[] = [];
         let chunk = header;
         for (const line of lines) {
-          if ((chunk + line + "\n").length > 3500) {
+          if ((chunk + line + "\\n").length > 3500) {
             chunks.push(chunk);
             chunk = "";
           }
-          chunk += line + "\n";
+          chunk += line + "\\n";
         }
+        if (navigation) chunk += `\\n${navigation}`;
         if (chunk) chunks.push(chunk);
         for (const part of chunks) await reply(chatId, part);
         return NextResponse.json({ok: true});
