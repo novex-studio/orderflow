@@ -40,6 +40,9 @@ export async function createInvitation(input: unknown, localeValue: string, orga
   const tokenHash = hashToken(token);
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const result = await prisma.$transaction(async tx => {
+    // Serialize invitations for the same workspace/email pair to prevent concurrent duplicates.
+    const invitationLockKey = `invitation:${workspace.organization.id}:${email}`;
+    await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${invitationLockKey}, 0))`);
     const actor = await tx.membership.findFirst({
       where: {id: workspace.membership.id, organizationId: workspace.organization.id, userId: workspace.session.user.id}
     });
