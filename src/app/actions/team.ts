@@ -184,7 +184,7 @@ export async function acceptInvitation(token: string) {
   if (decision !== "ACCEPT") return {ok: false as const, error: decision};
   try {
     await prisma.$transaction(async tx => {
-      const claimed = await tx.invitation.updateMany({where: {id: invitation.id, acceptedAt: null, expiresAt: {gt: new Date()}}, data: {acceptedAt: new Date(), acceptedByUserId: session.user.id}});
+      const claimed = await tx.invitation.updateMany({where: {id: invitation.id, tokenHash, acceptedAt: null, expiresAt: {gt: new Date()}}, data: {acceptedAt: new Date(), acceptedByUserId: session.user.id}});
       if (claimed.count !== 1) throw new Error("INVITATION_USED");
       await tx.membership.create({data: {organizationId: invitation.organizationId, userId: session.user.id, role: invitation.role}});
       await tx.auditLog.create({data: {
