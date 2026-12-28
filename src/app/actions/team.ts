@@ -134,7 +134,7 @@ export async function updateMemberRole(formData: FormData) {
 
 export async function removeMember(formData: FormData) {
   const locale = getLocaleValue(formData.get("locale"));
-  const workspace = await getActiveWorkspace("ADMIN");
+  const workspace = await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "ADMIN");
   if (!workspace) return;
   const id = String(formData.get("membershipId") ?? "");
   if (!id) return;
@@ -220,7 +220,7 @@ export async function acceptInvitation(token: string) {
 
 export async function revokeInvitation(formData: FormData) {
   const locale = getLocaleValue(formData.get("locale"));
-  const workspace = await getActiveWorkspace("ADMIN");
+  const workspace = await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "ADMIN");
   if (!workspace) return;
   const id = String(formData.get("invitationId") ?? "");
   const revoked = await prisma.$transaction(async tx => {
