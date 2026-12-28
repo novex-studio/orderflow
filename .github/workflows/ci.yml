@@ -10,6 +10,7 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/orderflow?schema=public
     steps:
@@ -30,7 +31,7 @@ jobs:
         run: npm install
       - name: Validate Prisma schema
         run: npm run db:validate
-      - name: Unit tests
+      - name: Unit and security primitive tests
         run: npm test
       - name: TypeScript
         run: npm run typecheck
