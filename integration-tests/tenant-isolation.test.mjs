@@ -136,6 +136,33 @@ test("PostgreSQL enforces tenant boundaries on composite relations", async () =>
     });
     assert.equal(sameSkuInOtherTenant?.id, productB.id);
 
+    const telegramCustomerA = await prisma.customer.create({
+      data: {
+        organizationId: orgA.id,
+        name: "Telegram buyer A",
+        telegramUserId: `buyer-${suffix}`,
+        telegramUsername: "buyer_a"
+      }
+    });
+    const telegramCustomerB = await prisma.customer.create({
+      data: {
+        organizationId: orgB.id,
+        name: "Telegram buyer B",
+        telegramUserId: `buyer-${suffix}`
+      }
+    });
+    assert.notEqual(telegramCustomerA.id, telegramCustomerB.id);
+    await assert.rejects(
+      prisma.customer.create({
+        data: {
+          organizationId: orgA.id,
+          name: "Duplicate Telegram buyer",
+          telegramUserId: `buyer-${suffix}`
+        }
+      }),
+      (error) => error?.code === "P2002"
+    );
+
     const telegramUpdateId = `telegram-update-${suffix}`;
     await prisma.orderEvent.create({
       data: {
