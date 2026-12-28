@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseMinorUnits} from "../src/lib/money.ts";
+import {MAX_MINOR_UNITS, parseMinorUnits} from "../src/lib/money.ts";
 
 test("parses decimal money into integer minor units", () => {
   assert.equal(parseMinorUnits("12"), 1200);
@@ -15,4 +15,6 @@ test("rejects malformed, negative, over-precision and oversized amounts", () => 
     assert.equal(parseMinorUnits(value), null, value);
   }
   assert.equal(parseMinorUnits(null), null);
+  assert.equal(parseMinorUnits("21474836.47"), MAX_MINOR_UNITS);
+  assert.equal(parseMinorUnits("21474836.48"), null);
 });
