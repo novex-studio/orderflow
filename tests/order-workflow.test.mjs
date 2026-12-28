@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {canTransitionOrderStatus} from "../src/lib/order-workflow.ts";
+import {canDeleteOrder, canTransitionOrderStatus} from "../src/lib/order-workflow.ts";
 
 test("allows only forward order workflow transitions and cancellation", () => {
   assert.equal(canTransitionOrderStatus("DRAFT", "PENDING"), true);
@@ -19,4 +19,12 @@ test("prevents reopening, skipping stages, and changing terminal statuses", () =
   assert.equal(canTransitionOrderStatus("CANCELLED", "PENDING"), false);
   assert.equal(canTransitionOrderStatus("COMPLETED", "CANCELLED"), false);
   assert.equal(canTransitionOrderStatus("DRAFT", "DRAFT"), false);
+});
+
+test("only draft and cancelled orders may be deleted", () => {
+  assert.equal(canDeleteOrder("DRAFT"), true);
+  assert.equal(canDeleteOrder("CANCELLED"), true);
+  for (const status of ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED"]) {
+    assert.equal(canDeleteOrder(status), false, `${status} orders must retain their history`);
+  }
 });
