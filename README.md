@@ -25,7 +25,7 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 - Better Auth email/password integration.
 - Prisma persistence models for users, sessions, accounts and verification.
 - Registration and sign-in forms in English and Russian.
-- Email verification through Resend when `RESEND_API_KEY` and `EMAIL_FROM` are configured; unverified accounts cannot sign in while delivery is enabled.
+- Email verification and password recovery through Resend when `RESEND_API_KEY` and `EMAIL_FROM` are configured; unverified accounts cannot sign in while verification delivery is enabled. Password-reset links expire after one hour and successful resets revoke active sessions.
 - Server-side membership and role-checking helpers.
 - Organization creation with the creator assigned the Owner role.
 - Active workspace selector backed by an HTTP-only cookie and server-side membership validation.
@@ -48,13 +48,12 @@ OrderFlow is a SaaS workspace for managing orders, products, customers and day-t
 
 ## Remaining work before production
 
-- Configure a verified Resend sender and add `RESEND_API_KEY` plus `EMAIL_FROM` to Vercel environments; email verification and invitation delivery are implemented but remain disabled until configured.
+- Configure a verified Resend sender and add `RESEND_API_KEY` plus `EMAIL_FROM` to Vercel environments; email verification, invitations and password recovery are implemented but remain disabled until configured.
 - Configure an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` plus `UPSTASH_REDIS_REST_TOKEN` in Vercel. Until both are present, Better Auth falls back to process-local in-memory rate-limit counters; do not treat that fallback as production-grade across serverless instances.
-- Password reset email and one-hour single-use reset links through Resend; active sessions are revoked after a successful reset when email delivery is configured.
 - Complete audit coverage for every sensitive business operation.
 - Automated unit tests cover role hierarchy, money parsing, invitation policies, CSV formula-injection handling and Telegram order command validation. PostgreSQL integration tests verify tenant-scoped reads and composite foreign-key isolation for products, categories, customers, orders and order items in CI.
 - Reviewed Prisma migration history and a tested backup/restore procedure.
-- Configure and test the Telegram ordering flow after applying the new nullable unique webhook update ID field to Neon; staff can link their Telegram account from the Team page using a one-time `/link CODE` command.
+- Test the Telegram ordering flow on the latest Preview deployment; the additive nullable unique webhook update ID field has already been applied to the connected Neon database. Staff can link their Telegram account from the Team page using a one-time `/link CODE` command.
 
 - Full pagination, advanced filtering and broader accessibility checks.
 - Production monitoring, operational alerts and security review.
@@ -112,7 +111,7 @@ For production, use reviewed Prisma migrations rather than relying on `db push`.
 
 ## Portfolio note
 
-The authenticated dashboard, catalog, orders, customers, team and analytics pages use workspace-scoped database records. Users without an active workspace see an onboarding prompt. Telegram catalog browsing, customer order placement and staff account linking are implemented in code; the latest order flow still requires the additive Neon schema update and Preview deployment. Payment processing is not implemented.
+The authenticated dashboard, catalog, orders, customers, team and analytics pages use workspace-scoped database records. Users without an active workspace see an onboarding prompt. Telegram catalog browsing, customer order placement and staff account linking are implemented in code; the additive Neon schema update is applied, while the latest order flow still needs a fresh Preview deployment and end-to-end testing. Payment processing is not implemented.
 
 ## Database provisioning
 
@@ -120,7 +119,7 @@ The repository includes a manually gated GitHub Actions workflow for the additiv
 
 ## Telegram database update
 
-The Telegram webhook idempotency field is additive and nullable. The guarded provisioning workflow applies this schema with Prisma `db push` and does not use a data-loss override.
+The Telegram webhook idempotency field is additive and nullable. The guarded provisioning workflow applies this additive SQL migration with `prisma db execute`; it does not use `db push` or a data-loss override. The migration adding `OrderEvent.telegramUpdateId` has been successfully applied to the connected Neon database.
 
 ## Telegram webhook setup (development / preview)
 
