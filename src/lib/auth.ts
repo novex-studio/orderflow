@@ -7,7 +7,7 @@ import {isEmailConfigured, sendEmail} from "@/lib/email";
 import {authSecondaryStorage} from "@/lib/auth-secondary-storage";
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
-if (process.env.NODE_ENV === "production" && !authSecret) {
+if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build" && !authSecret) {
   throw new Error("BETTER_AUTH_SECRET must be configured in production");
 }
 const isConfigured = Boolean(authSecret);
