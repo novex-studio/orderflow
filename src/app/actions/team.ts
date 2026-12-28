@@ -8,6 +8,7 @@ import {prisma} from "@/lib/prisma";
 import {getActiveWorkspace, getLocaleValue} from "@/lib/workspace-access";
 import {getCurrentSession} from "@/lib/tenant";
 import {writeAuditLog} from "@/lib/audit";
+import {isEmailConfigured, sendEmail} from "@/lib/email";
 import {isValidInvitationToken} from "@/lib/invitation-token";
 
 const inviteSchema = z.object({
@@ -49,9 +50,23 @@ export async function createInvitation(input: unknown, localeValue: string) {
     summary: `Invited ${email} as ${parsed.data.role}`,
     metadata: {role: parsed.data.role}
   });
-  revalidatePath(`/${locale}/team`);
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000";
-  return {ok: true as const, inviteUrl: `${baseUrl.replace(/\/$/, "")}/${locale}/invite/${token}`, expiresAt: expiresAt.toISOString()};
+  const inviteUrl = `${baseUrl.replace(/\/$/, "")}/${locale}/invite/${token}`;
+  let emailSent = false;
+  if (isEmailConfigured()) {
+    try {
+      await sendEmail({
+        to: email,
+        subject: `Invitation to ${workspace.organization.name} on OrderFlow`,
+        text: `You have been invited to join ${workspace.organization.name} as ${parsed.data.role}.\n\nAccept the invitation within seven days:\n${inviteUrl}\n\nIf you were not expecting this invitation, you can ignore this email.`
+      });
+      emailSent = true;
+    } catch {
+      emailSent = false;
+    }
+  }
+  revalidatePath(`/${locale}/team`);
+  return {ok: true as const, inviteUrl, emailSent, expiresAt: expiresAt.toISOString()};
 }
 
 export async function updateMemberRole(formData: FormData) {
