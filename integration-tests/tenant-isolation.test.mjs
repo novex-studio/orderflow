@@ -13,6 +13,7 @@ test("PostgreSQL enforces tenant boundaries on composite relations", async () =>
   const orgB = await prisma.organization.create({
     data: {name: "Tenant B", slug: `tenant-b-${suffix}`}
   });
+  const userIds = [];
 
   try {
     const categoryB = await prisma.category.create({
@@ -30,9 +31,11 @@ test("PostgreSQL enforces tenant boundaries on composite relations", async () =>
     const userA = await prisma.user.create({
       data: {email: `tenant-a-${suffix}@example.test`, name: "Tenant A user"}
     });
+    userIds.push(userA.id);
     const userB = await prisma.user.create({
       data: {email: `tenant-b-${suffix}@example.test`, name: "Tenant B user"}
     });
+    userIds.push(userB.id);
     const membershipA = await prisma.membership.create({
       data: {organizationId: orgA.id, userId: userA.id, role: "OWNER"}
     });
@@ -166,9 +169,9 @@ test("PostgreSQL enforces tenant boundaries on composite relations", async () =>
     await prisma.organization.deleteMany({
       where: {id: {in: [orgA.id, orgB.id]}}
     });
-    await prisma.user.deleteMany({
-      where: {id: {in: [userA.id, userB.id]}}
-    });
+    if (userIds.length) {
+      await prisma.user.deleteMany({where: {id: {in: userIds}}});
+    }
   }
 });
 
