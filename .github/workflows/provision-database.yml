@@ -3,6 +3,12 @@ name: Provision database schema
 on:
   workflow_dispatch:
     inputs:
+      branch:
+        description: "Application branch containing the reviewed Prisma schema and migrations"
+        required: true
+        type: choice
+        options:
+          - feat/orderflow-team-audit
       confirm:
         description: "Type PUSH to apply the reviewed additive OrderFlow SQL migrations to Neon"
         required: true
@@ -20,10 +26,16 @@ jobs:
       - name: Configure Git object format
         run: git config --global init.defaultObjectFormat sha256
 
-      - name: Checkout selected branch
+      - name: Checkout application branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ inputs.branch }}
+
+      - name: Verify expected project files
+        run: |
+          test -f package.json
+          test -f prisma/schema.prisma
+          test -f prisma/migrations/20261228_add_order_completed_at/migration.sql
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
