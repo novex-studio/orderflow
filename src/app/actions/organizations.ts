@@ -34,36 +34,44 @@ export async function createOrganization(input: unknown) {
     .slice(0, 48) || "workspace";
   const slug = `${baseSlug}-${randomUUID().slice(0, 8)}`;
 
-  const organization = await prisma.$transaction(async (tx) => {
-    const created = await tx.organization.create({
+  try {
+    // A nested write is atomic and avoids relying on an interactive transaction,
+    // which can be unreliable with transaction-pooled PostgreSQL connections.
+    const organization = await prisma.organization.create({
       data: {
         name,
         slug,
         locale: parsed.data.locale,
         currency: parsed.data.currency,
-        timezone: parsed.data.timezone
-      }
+        timezone: parsed.data.timezone,
+        memberships: {
+          create: {
+            userId: session.user.id,
+            role: "OWNER"
+          }
+        }
+      },
+      select: {id: true, name: true, slug: true}
     });
 
-    await tx.membership.create({
-      data: {
-        organizationId: created.id,
-        userId: session.user.id,
-        role: "OWNER"
-      }
+    const cookieStore = await cookies();
+    cookieStore.set(ACTIVE_WORKSPACE_COOKIE, organization.id, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30
     });
 
-    return created;
-  });
-
-  const cookieStore = await cookies();
-  cookieStore.set(ACTIVE_WORKSPACE_COOKIE, organization.id, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30
-  });
-
-  return {ok: true as const, organization: {id: organization.id, name: organization.name, slug: organization.slug}};
+    return {ok: true as const, organization};
+  } catch (error) {
+    const reference = randomUUID().slice(0, 10);
+    const details = error && typeof error === "object" ? error as {name?: string; code?: string} : {};
+    console.error("[createOrganization] failed", {
+      reference,
+      errorName: details.name ?? "UnknownError",
+      errorCode: details.code ?? "UNKNOWN"
+    });
+    return {ok: false as const, error: "CREATE_FAILED", reference};
+  }
 }
