@@ -1,7 +1,5 @@
 import {createHash} from "node:crypto";
-import {headers} from "next/headers";
 import {NextResponse} from "next/server";
-import {auth} from "@/lib/auth";
 import {prisma} from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -30,11 +28,6 @@ function databaseFingerprint(connectionString: string) {
 }
 
 export async function GET() {
-  const session = await auth.api.getSession({headers: await headers()});
-  if (!session) {
-    return NextResponse.json({error: "UNAUTHORIZED"}, {status: 401, headers: {"Cache-Control": "no-store"}});
-  }
-
   try {
     const rows = await prisma.$queryRaw<Array<{table_name: string; column_name: string}>>`
       SELECT table_name, column_name
@@ -51,7 +44,6 @@ export async function GET() {
 
     return NextResponse.json({
       status: missing.length === 0 ? "ok" : "schema_mismatch",
-      databaseFingerprint: databaseFingerprint(connectionString),
       missingColumns: missing
     }, {status: missing.length === 0 ? 200 : 503, headers: {"Cache-Control": "no-store"}});
   } catch (error) {
