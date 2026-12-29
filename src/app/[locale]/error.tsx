@@ -15,7 +15,7 @@ export default function ErrorPage({error, reset}:{error:Error & {digest?:string}
       <p className="mt-2 text-sm text-zinc-400">An unexpected error occurred. Your data has not necessarily been lost. Try again.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <button type="button" onClick={reset} className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white">Try again</button>
-        <Link href="/" className="rounded-lg border border-line px-4 py-2.5 text-sm text-zinc-300">Go to dashboard</Link>
+        <Link href="/orders" className="rounded-lg border border-line px-4 py-2.5 text-sm text-zinc-300">Open orders</Link>
       </div>
       {error.digest ? <p className="mt-5 text-[10px] text-zinc-600">Reference: {error.digest}</p> : null}
     </main>
