@@ -49,15 +49,24 @@ export function CreateWorkspaceForm({locale}: {locale: string}) {
     event.preventDefault();
     setError("");
     startTransition(async () => {
-      const result = await createOrganization({name, currency, timezone, locale});
-      if (!result.ok) {
-        setError(result.error === "UNAUTHORIZED"
-          ? (ru ? "Сначала войдите в аккаунт." : "Please sign in first.")
-          : (ru ? "Проверьте название компании и настройки." : "Check the workspace details and try again."));
-        return;
+      try {
+        const result = await createOrganization({name, currency, timezone, locale});
+        if (!result.ok) {
+          const message = result.error === "UNAUTHORIZED"
+            ? (ru ? "Сначала войдите в аккаунт." : "Please sign in first.")
+            : result.error === "CREATE_FAILED"
+              ? (ru ? `Не удалось создать компанию. Код ошибки: ${result.reference ?? "unknown"}` : `Could not create workspace. Error reference: ${result.reference ?? "unknown"}`)
+              : (ru ? "Проверьте название компании и настройки." : "Check the workspace details and try again.");
+          setError(message);
+          return;
+        }
+        router.push(`/${locale}`);
+        router.refresh();
+      } catch {
+        setError(ru
+          ? "Не удалось выполнить запрос. Обновите страницу и попробуйте ещё раз."
+          : "The request failed. Refresh the page and try again.");
       }
-      router.push(`/${locale}`);
-      router.refresh();
     });
   }
 
