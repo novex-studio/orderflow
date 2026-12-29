@@ -52,3 +52,40 @@ jobs:
         run: npx prisma db execute --file prisma/migrations/20261228_add_order_completed_at/migration.sql --schema prisma/schema.prisma
         env:
           DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+
+      - name: Verify target database schema and print safe fingerprint
+        run: |
+          node --input-type=module <<'NODE'
+          import {createHash} from "node:crypto";
+          import {PrismaClient} from "@prisma/client";
+
+          const url = new URL(process.env.DATABASE_URL);
+          const host = url.hostname.replace("-pooler.", ".");
+          const identity = [host, url.pathname, decodeURIComponent(url.username)].join("|");
+          const fingerprint = createHash("sha256").update(identity).digest("hex").slice(0, 16);
+          const prisma = new PrismaClient();
+          try {
+            const rows = await prisma.$queryRaw`
+              SELECT table_name, column_name
+              FROM information_schema.columns
+              WHERE table_schema = current_schema()
+                AND table_name IN ('Order', 'Customer', 'OrderItem')
+            `;
+            const present = new Set(rows.map((row) => `${row.table_name}.${row.column_name}`));
+            const expected = {
+              Order: ["id", "organizationId", "customerId", "orderNumber", "status", "currency", "subtotalAmount", "totalAmount", "note", "createdAt", "updatedAt", "completedAt"],
+              Customer: ["id", "organizationId", "name", "email", "phone", "notes", "telegramUserId", "telegramUsername", "createdAt", "updatedAt"],
+              OrderItem: ["id", "organizationId", "orderId", "productId", "nameSnapshot", "skuSnapshot", "unitPriceAmount", "quantity", "lineTotalAmount", "createdAt"]
+            };
+            const missing = Object.entries(expected).flatMap(([table, columns]) =>
+              columns.filter((column) => !present.has(`${table}.${column}`)).map((column) => `${table}.${column}`)
+            );
+            console.log(`DATABASE_FINGERPRINT=${fingerprint}`);
+            console.log(`MISSING_COLUMNS=${missing.length ? missing.join(",") : "none"}`);
+            if (missing.length) process.exitCode = 1;
+          } finally {
+            await prisma.$disconnect();
+          }
+          NODE
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
