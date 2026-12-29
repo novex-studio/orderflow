@@ -1,0 +1,4 @@
+import {getTranslations} from "next-intl/server";
+import {Users} from "lucide-react";
+import {PageHeading} from "@/components/page-heading";
+export default async function CustomersPage(){const t=await getTranslations();return <><PageHeading title={t("customers.title")} subtitle={t("customers.subtitle")}/><div className="surface flex min-h-[360px] flex-col items-center justify-center rounded-2xl px-6 text-center"><span className="mb-4 rounded-2xl bg-accent/10 p-4 text-accent"><Users size={24}/></span><h2 className="text-base font-semibold">{t("customers.empty")}</h2><p className="mt-2 max-w-sm text-sm leading-6 text-zinc-500">{t("customers.hint")}</p><span className="mt-5 rounded-full border border-line px-3 py-1 text-[10px] uppercase tracking-wider text-zinc-500">{t("common.loading")}</span></div></>;}
