@@ -1,6 +1,6 @@
 "use client";
 
-import {FormEvent, useEffect, useState, useTransition} from "react";
+import {FormEvent, useEffect, useRef, useState, useTransition} from "react";
 import {useRouter} from "next/navigation";
 import {createOrganization} from "@/app/actions/organizations";
 
@@ -25,6 +25,7 @@ const COMMON_TIME_ZONES = [
 
 export function CreateWorkspaceForm({locale}: {locale: string}) {
   const router = useRouter();
+  const submitted = useRef(false);
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [timezone, setTimezone] = useState("UTC");
@@ -47,11 +48,14 @@ export function CreateWorkspaceForm({locale}: {locale: string}) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitted.current) return;
+    submitted.current = true;
     setError("");
     startTransition(async () => {
       try {
         const result = await createOrganization({name, currency, timezone, locale});
         if (!result.ok) {
+          submitted.current = false;
           const message = result.error === "UNAUTHORIZED"
             ? (ru ? "Сначала войдите в аккаунт." : "Please sign in first.")
             : result.error === "CREATE_FAILED"
@@ -63,9 +67,10 @@ export function CreateWorkspaceForm({locale}: {locale: string}) {
         router.push(`/${locale}`);
         router.refresh();
       } catch {
+        submitted.current = false;
         setError(ru
-          ? "Не удалось выполнить запрос. Обновите страницу и попробуйте ещё раз."
-          : "The request failed. Refresh the page and try again.");
+          ? "Не удалось выполнить запрос. Если компания уже появилась в списке, не отправляйте форму повторно."
+          : "The request failed. If the workspace already appears in the list, do not submit the form again.");
       }
     });
   }
