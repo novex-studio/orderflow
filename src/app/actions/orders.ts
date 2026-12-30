@@ -9,6 +9,7 @@ import {prisma} from "@/lib/prisma";
 import {getWorkspaceForOrganization, getLocaleValue} from "@/lib/workspace-access";
 import {canTransitionOrderStatus} from "@/lib/order-workflow";
 import {MAX_MINOR_UNITS} from "@/lib/money";
+import {writeAuditLogInTransaction} from "@/lib/audit";
 
 const orderSchema = z.object({
   items: z.array(z.object({productId:z.string().min(1),quantity:z.coerce.number().int().min(1).max(10000)})).min(1).max(30),
@@ -62,6 +63,7 @@ export async function createOrder(formData: FormData) {
     if (previous) return "duplicate" as const;
     const order=await tx.order.create({data:{organizationId,customerId,orderNumber,status:"PENDING",currency,subtotalAmount:totalAmount,totalAmount,note:parsed.data.note||null,items:{create:items}}});
     await tx.orderEvent.create({data:{organizationId,orderId:order.id,actorMembershipId:workspace.membership.id,type:"ORDER_CREATED",payload:{orderNumber,itemCount:items.length,idempotencyKey} as Prisma.InputJsonValue}});
+    await writeAuditLogInTransaction(tx,{organizationId,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"ORDER_CREATED",entityType:"ORDER",entityId:order.id,summary:`Created order ${orderNumber}`,metadata:{orderNumber,itemCount:items.length,totalAmount,currency}});
     const recipients=await tx.membership.findMany({where:{organizationId,role:{in:["OWNER","ADMIN","MANAGER"]}},select:{id:true}});
     if(recipients.length) await tx.notification.createMany({data:recipients.map(recipient=>({organizationId,recipientMembershipId:recipient.id,type:"ORDER_CREATED",title:"New order",body:`${orderNumber} · ${items.length} item(s) · ${currency}`}))});
     return "created" as const;
@@ -87,6 +89,7 @@ export async function updateOrderStatus(formData:FormData) {
     });
     if (updated.count !== 1) return "conflict" as const;
     await tx.orderEvent.create({data:{organizationId:workspace.organization.id,orderId:id,actorMembershipId:workspace.membership.id,type:"ORDER_STATUS_CHANGED",payload:{from:current.status,to:status} as Prisma.InputJsonValue}});
+    await writeAuditLogInTransaction(tx,{organizationId:workspace.organization.id,actor:{id:workspace.session.user.id,name:workspace.session.user.name,email:workspace.session.user.email},action:"ORDER_STATUS_CHANGED",entityType:"ORDER",entityId:id,summary:`Changed order ${id} status from ${current.status} to ${status}`,metadata:{from:current.status,to:status}});
     return "updated" as const;
   });
   if (result !== "updated") back(locale, result);
