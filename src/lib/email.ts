@@ -10,6 +10,10 @@ export function isEmailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 }
 
+export function isEmailVerificationEnabled(): boolean {
+  return process.env.VERCEL_ENV === "production" && isEmailConfigured();
+}
+
 export async function sendEmail(message: EmailMessage): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
