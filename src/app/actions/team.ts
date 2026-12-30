@@ -207,7 +207,9 @@ export async function acceptInvitation(token: string) {
   const decision = evaluateInvitationAcceptance({
     acceptedAt: invitation.acceptedAt,
     expiresAt: invitation.expiresAt,
-    emailVerified: session.user.emailVerified,
+    // Preview invitations are shared manually by link, so email-provider verification is not required there.
+    // The invitation token and exact account-email match are still enforced by the policy.
+    emailVerified: session.user.emailVerified || process.env.VERCEL_ENV === "preview",
     invitationEmail: invitation.email,
     sessionEmail: session.user.email,
     alreadyMember: Boolean(existing)
