@@ -51,13 +51,13 @@ export async function AppShell({children}: {children: ReactNode}) {
         </div>
         <div className="mt-auto rounded-2xl border border-line bg-white/[.025] p-4">
           <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-zinc-200"><LifeBuoy size={15}/> {t("common.help")}</div>
-          <p className="text-[11px] leading-5 text-zinc-500">Your operations, in one calm workspace.</p>
+          <p className="text-[11px] leading-5 text-zinc-500">{t("common.helpTagline")}</p>
         </div>
       </aside>
       <main className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-line bg-canvas/85 px-5 backdrop-blur-xl md:px-9">
           <div className="flex items-center gap-3 md:hidden"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent font-bold">O</span><span className="font-semibold">orderflow</span></div>
-          <div className="hidden items-center gap-2 text-xs text-zinc-500 md:flex"><Command size={14}/> <span>Workspace</span><span className="text-zinc-700">/</span><span className="text-zinc-300">Overview</span></div>
+          <div className="hidden items-center gap-2 text-xs text-zinc-500 md:flex"><Command size={14}/> <span>{t("common.workspace")}</span><span className="text-zinc-700">/</span><span className="text-zinc-300">Overview</span></div>
           <div className="flex items-center gap-2">
             <button className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs text-zinc-500 transition hover:text-white sm:flex"><Search size={14}/>{t("common.search")}<kbd className="ml-5 rounded border border-line px-1.5 py-0.5 text-[10px]">⌘ K</kbd></button>
             {workspaceSwitcher}
