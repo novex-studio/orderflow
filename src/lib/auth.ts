@@ -3,7 +3,7 @@ import {betterAuth} from "better-auth";
 import {prismaAdapter} from "better-auth/adapters/prisma";
 import {nextCookies} from "better-auth/next-js";
 import {prisma} from "@/lib/prisma";
-import {isEmailVerificationEnabled, sendEmail} from "@/lib/email";
+import {isEmailConfigured, isEmailVerificationEnabled, sendEmail} from "@/lib/email";
 import {authSecondaryStorage} from "@/lib/auth-secondary-storage";
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
