@@ -26,7 +26,6 @@ export async function createInvitation(input: unknown, localeValue: string, orga
   const locale = localeValue === "ru" ? "ru" : "en";
   const workspace = await getWorkspaceForOrganization(organizationId, "ADMIN");
   if (!workspace) return {ok: false as const, error: "FORBIDDEN"};
-  if (!isEmailConfigured()) return {ok: false as const, error: "EMAIL_NOT_CONFIGURED"};
   const parsed = inviteSchema.safeParse(input);
   if (!parsed.success) return {ok: false as const, error: "INVALID_INPUT"};
   if (!canInviteRole(workspace.membership.role, parsed.data.role)) {
