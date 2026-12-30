@@ -7,10 +7,12 @@ export function TelegramStaffLink({locale, organizationId}: {locale: string; org
   const ru = locale === "ru";
   const [command, setCommand] = useState("");
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function generate() {
     setError("");
+    setCopied(false);
     setCommand("");
     startTransition(async () => {
       const result = await createTelegramStaffLink(organizationId);
@@ -20,6 +22,33 @@ export function TelegramStaffLink({locale, organizationId}: {locale: string; org
       }
       setCommand(result.command);
     });
+  }
+
+  async function copyCommand() {
+    setError("");
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(command);
+      } else {
+        throw new Error("Clipboard API unavailable");
+      }
+      setCopied(true);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = command;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const success = document.execCommand("copy");
+      document.body.removeChild(textarea);
+      if (success) {
+        setCopied(true);
+      } else {
+        setError(ru ? "Не удалось скопировать. Нажмите и удерживайте команду, чтобы скопировать её вручную." : "Copy failed. Press and hold the command to copy it manually.");
+      }
+    }
   }
 
   return <section className="surface mb-5 rounded-2xl p-5">
@@ -35,7 +64,7 @@ export function TelegramStaffLink({locale, organizationId}: {locale: string; org
       <p className="text-xs text-zinc-400">{ru ? "Откройте Telegram-бот OrderFlow и отправьте ему эту команду:" : "Open the OrderFlow Telegram bot and send this command:"}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <code className="min-w-0 flex-1 break-all text-xs text-emerald-300">{command}</code>
-        <button type="button" onClick={() => navigator.clipboard.writeText(command)} className="rounded-lg border border-line px-3 py-2 text-xs hover:text-white">{ru ? "Копировать" : "Copy"}</button>
+        <button type="button" onClick={copyCommand} className="rounded-lg border border-line px-3 py-2 text-xs hover:text-white">{copied ? (ru ? "Скопировано" : "Copied") : (ru ? "Копировать" : "Copy")}</button>
       </div>
     </div>}
   </section>;
