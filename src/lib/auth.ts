@@ -3,7 +3,7 @@ import {betterAuth} from "better-auth";
 import {prismaAdapter} from "better-auth/adapters/prisma";
 import {nextCookies} from "better-auth/next-js";
 import {prisma} from "@/lib/prisma";
-import {isEmailConfigured, sendEmail} from "@/lib/email";
+import {isEmailVerificationEnabled, sendEmail} from "@/lib/email";
 import {authSecondaryStorage} from "@/lib/auth-secondary-storage";
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
@@ -14,11 +14,10 @@ if (process.env.VERCEL_ENV === "production" && process.env.NEXT_PHASE !== "phase
   throw new Error("Upstash Redis must be configured in Vercel Production for shared authentication rate limits");
 }
 const isConfigured = Boolean(authSecret);
-const emailConfigured = isEmailConfigured();
 // Preview deployments are test environments: do not block QA accounts on a
-// sender-domain verification step. Production keeps verification enabled
-// whenever a real email sender is configured.
-const emailDeliveryEnabled = emailConfigured && process.env.VERCEL_ENV === "production";
+// sender-domain verification step. Production requires verification only when
+// a real email sender is configured.
+const emailDeliveryEnabled = isEmailVerificationEnabled();
 
 export const auth = betterAuth({
   appName: "OrderFlow",
