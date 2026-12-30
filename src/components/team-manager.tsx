@@ -19,11 +19,10 @@ export function TeamManager({locale, organizationId, currentMembershipId, member
     INVALID_INPUT:ru?"Проверьте адрес электронной почты.":"Enter a valid email address.",
     ROLE_FORBIDDEN:ru?"Только владелец может приглашать администраторов.":"Only the owner can invite admins.",
     ALREADY_MEMBER:ru?"Этот пользователь уже в команде.":"This user is already a member.",
-    EMAIL_NOT_CONFIGURED:ru?"Приглашения недоступны: сначала настройте подтверждённую почту.":"Invitations are disabled until verified email delivery is configured.",
     RATE_LIMITED:ru?"Слишком много приглашений. Попробуйте позже.":"Too many invitations. Try again later."
   };
   function invite(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();setError("");setLink("");setEmailSent(false);
+    event.preventDefault();setError("");setLink("");setEmailSent(false);setCopied(false);
     startTransition(async()=>{
       const result=await createInvitation({email,role},locale,organizationId);
       if(!result.ok){setError(messages[result.error ?? ""]??(ru?"Не удалось создать приглашение.":"Could not create invitation."));return;}
@@ -33,7 +32,7 @@ export function TeamManager({locale, organizationId, currentMembershipId, member
   return <div className="space-y-6">
     {canManage&&<section className="surface rounded-2xl p-5">
       <h2 className="text-sm font-semibold">{ru?"Пригласить сотрудника":"Invite a teammate"}</h2>
-      <p className="mt-1 text-xs text-zinc-500">{ru?"Ссылка действует 7 дней. Приглашения доступны после настройки подтверждённой отправки почты; если письмо не доставлено, можно скопировать созданную ссылку.":"The link is valid for 7 days. Invitations are available after verified email delivery is configured; if delivery fails, you can copy and share the generated link."}</p>
+      <p className="mt-1 text-xs text-zinc-500">{ru?"Ссылка действует 7 дней. Приглашения доступны после настройки подтверждённой отправки почты; если письмо не доставлено, можно скопировать созданную ссылку.":"The link is valid for 7 days. Email is optional: copy the link and share it with your teammate yourself."}</p>
       <form onSubmit={invite} className="mt-4 grid gap-3 md:grid-cols-[1fr_170px_auto]">
         <input type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} placeholder={ru?"email@company.com":"name@company.com"} className="rounded-xl border border-line bg-black/20 px-3 py-3 text-sm text-white outline-none focus:border-accent"/>
         <select value={role} onChange={e=>setRole(e.target.value)} className="rounded-xl border border-line bg-[#111114] px-3 py-3 text-sm text-white">
