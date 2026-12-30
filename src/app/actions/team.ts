@@ -42,7 +42,7 @@ export async function createInvitation(input: unknown, localeValue: string, orga
   const result = await prisma.$transaction(async tx => {
     // Serialize invitations for the same workspace/email pair to prevent concurrent duplicates.
     const invitationLockKey = `invitation:${workspace.organization.id}:${email}`;
-    await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${invitationLockKey}, 0))`);
+    await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${invitationLockKey}, 0))::text AS locked`);
     const actor = await tx.membership.findFirst({
       where: {id: workspace.membership.id, organizationId: workspace.organization.id, userId: workspace.session.user.id}
     });
