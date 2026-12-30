@@ -7,7 +7,7 @@ import {updateOrganizationSettings} from "@/app/actions/organization-settings";
 const CURRENCIES = [
   ["USD", "US Dollar"], ["EUR", "Euro"], ["GBP", "Pound Sterling"],
   ["RUB", "Russian Ruble"], ["CAD", "Canadian Dollar"], ["AUD", "Australian Dollar"],
-  ["CHF", "Swiss Franc"], ["CNY", "Chinese Yuan"], ["JPY", "Japanese Yen"],
+  ["CHF", "Swiss Franc"], ["CNY", "Chinese Yuan"],
   ["PLN", "Polish Zloty"], ["SEK", "Swedish Krona"], ["NOK", "Norwegian Krone"],
   ["DKK", "Danish Krone"], ["CZK", "Czech Koruna"], ["TRY", "Turkish Lira"],
   ["UAH", "Ukrainian Hryvnia"], ["AED", "UAE Dirham"], ["INR", "Indian Rupee"]
