@@ -55,7 +55,7 @@ export async function createOrder(formData: FormData) {
   const orderNumber=`ORD-${randomUUID().replaceAll("-", "").toUpperCase()}`;
   const creationResult = await prisma.$transaction(async tx=>{
     const lockKey = `order:${organizationId}:${workspace.session.user.id}:${idempotencyKey}`;
-    await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+    await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text AS locked`);
     const previous = await tx.orderEvent.findFirst({
       where: {organizationId, actorMembershipId: workspace.membership.id, type: "ORDER_CREATED", payload: {path: ["idempotencyKey"], equals: idempotencyKey}},
       select: {order: {select: {orderNumber: true}}}
