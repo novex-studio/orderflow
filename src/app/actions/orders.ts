@@ -20,6 +20,47 @@ const statuses = ["DRAFT", "PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "
 
 function back(locale: string, error?: string): never { redirect(`/${locale}/orders${error ? `?error=${error}` : ""}`); }
 
+async function notifyStaffInTelegram(input: {organizationId: string; orderNumber: string; items: Array<{nameSnapshot: string; quantity: number}>; totalAmount: number; currency: string}) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+  try {
+    const recipients = await prisma.membership.findMany({
+      where: {organizationId: input.organizationId, role: {in: ["OWNER", "ADMIN", "MANAGER"]}},
+      select: {id: true}
+    });
+    if (!recipients.length) return;
+    const chats = await prisma.telegramIdentity.findMany({
+      where: {
+        organizationId: input.organizationId,
+        membershipId: {in: recipients.map(member => member.id)},
+        chatId: {not: null}
+      },
+      select: {chatId: true}
+    });
+    const uniqueChatIds = [...new Set(chats.map(chat => chat.chatId).filter((id): id is string => Boolean(id)))];
+    if (!uniqueChatIds.length) return;
+    const total = new Intl.NumberFormat("ru-RU", {style: "currency", currency: input.currency}).format(input.totalAmount / 100);
+    const lines = input.items.map(item => `${item.nameSnapshot} × ${item.quantity}`).join("\\n");
+    const message = `Новый заказ ${input.orderNumber}\\n${lines}\\nИтого: ${total}`;
+    const results = await Promise.allSettled(uniqueChatIds.map(chatId => fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: {"content-type": "application/json"},
+      body: JSON.stringify({chat_id: chatId, text: message, disable_web_page_preview: true}),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000)
+    }).then(async response => {
+      const result = await response.json().catch(() => null) as {ok?: boolean; description?: string} | null;
+      if (!response.ok || !result?.ok) throw new Error(result?.description ?? `Telegram HTTP ${response.status}`);
+    })));
+    for (const result of results) {
+      if (result.status === "rejected") console.error("[telegram-order-notification] Delivery failed", {error: result.reason instanceof Error ? result.reason.message : "UNKNOWN_ERROR"});
+    }
+  } catch (error) {
+    console.error("[telegram-order-notification] Failed", {error: error instanceof Error ? error.message : "UNKNOWN_ERROR"});
+  }
+}
+
+
 export async function createOrder(formData: FormData) {
   const locale=getLocaleValue(formData.get("locale"));
   const workspace=await getWorkspaceForOrganization(String(formData.get("organizationId") ?? ""), "MANAGER");
@@ -69,6 +110,7 @@ export async function createOrder(formData: FormData) {
     return "created" as const;
   });
   if (creationResult === "duplicate") redirect(`/${locale}/orders?notice=duplicate`);
+  await notifyStaffInTelegram({organizationId, orderNumber, items, totalAmount, currency});
   revalidatePath(`/${locale}/orders`); revalidatePath(`/${locale}`); back(locale);
 }
 
