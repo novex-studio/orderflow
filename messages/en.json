@@ -5,7 +5,9 @@
     "products": "Products",
     "customers": "Customers",
     "analytics": "Analytics",
-    "settings": "Settings"
+    "settings": "Settings",
+    "team": "Team",
+    "activity": "Activity"
   },
   "common": {
     "demo": "DEMO DATA",
@@ -21,7 +23,8 @@
     "signIn": "Sign in",
     "getStarted": "Get started",
     "live": "LIVE WORKSPACE",
-    "workspaceRequired": "Create a workspace to start managing live business data."
+    "workspaceRequired": "Create a workspace to start managing live business data.",
+    "helpTagline": "Your operations, in one calm workspace."
   },
   "dashboard": {
     "eyebrow": "WORKSPACE OVERVIEW",
@@ -83,5 +86,11 @@
     "processing": "In progress",
     "pending": "Pending",
     "cancelled": "Cancelled"
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "description": "An unexpected error occurred. Your data has not necessarily been lost. Try again.",
+    "tryAgain": "Try again",
+    "openOrders": "Open orders"
   }
 }

@@ -1,15 +1,10 @@
 import {NextResponse} from "next/server";
 import {getActiveWorkspace} from "@/lib/workspace-access";
 import {prisma} from "@/lib/prisma";
+import {toCsv} from "@/lib/csv";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-
-function csvCell(value:string|number|null|undefined){
-  let text=String(value??"");
-  if(/^[=+\-@\t\r]/.test(text)) text="'"+text;
-  return `"${text.replaceAll('"','""')}"`;
-}
 
 export async function GET(){
   const workspace=await getActiveWorkspace("MANAGER");
@@ -19,18 +14,18 @@ export async function GET(){
     orderBy:{createdAt:"desc"},
     take:10000,
     select:{
-      orderNumber:true,status:true,createdAt:true,currency:true,totalAmount:true,note:true,
+      orderNumber:true,status:true,createdAt:true,completedAt:true,currency:true,totalAmount:true,note:true,
       customer:{select:{name:true}},
       items:{select:{nameSnapshot:true,skuSnapshot:true,quantity:true,unitPriceAmount:true,lineTotalAmount:true}}
     }
   });
-  const headers=["Order number","Created at","Status","Customer","Product","SKU","Quantity","Unit price (minor units)","Line total (minor units)","Order total (minor units)","Currency","Note"];
+  const headers=["Order number","Created at","Completed at","Status","Customer","Product","SKU","Quantity","Unit price","Line total","Order total","Currency","Note"];
   const rows=[headers,...orders.flatMap(order=>(order.items.length?order.items:[null]).map(item=>[
-    order.orderNumber,order.createdAt.toISOString(),order.status,order.customer?.name??"",
+    order.orderNumber,order.createdAt.toISOString(),order.completedAt?.toISOString()??"",order.status,order.customer?.name??"",
     item?.nameSnapshot??"",item?.skuSnapshot??"",item?.quantity??"",
-    item?.unitPriceAmount??"",item?.lineTotalAmount??"",order.totalAmount,order.currency,order.note??""
+    item ? (item.unitPriceAmount / 100).toFixed(2) : "",item ? (item.lineTotalAmount / 100).toFixed(2) : "",(order.totalAmount / 100).toFixed(2),order.currency,order.note??""
   ]))];
-  const csv="\uFEFF"+rows.map(row=>row.map(csvCell).join(",")).join("\r\n");
+  const csv=toCsv(rows);
   return new NextResponse(csv,{
     headers:{
       "Content-Type":"text/csv; charset=utf-8",

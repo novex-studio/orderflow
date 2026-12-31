@@ -4,9 +4,9 @@ import {PageHeading} from "@/components/page-heading";
 import {Link} from "@/i18n/navigation";
 import NextLink from "next/link";
 import {prisma} from "@/lib/prisma";
+import {startOfZonedDay} from "@/lib/date-range";
 import {formatMoney,getActiveWorkspace} from "@/lib/workspace-access";
 
-const DAY=24*60*60*1000;
 const statusKeys=["DRAFT","PENDING","CONFIRMED","IN_PROGRESS","COMPLETED","CANCELLED"] as const;
 
 export default async function AnalyticsPage(){
@@ -15,15 +15,15 @@ export default async function AnalyticsPage(){
   if(!workspace) return <><PageHeading title={ru?"Аналитика":"Analytics"} subtitle={ru?"Показатели и динамика вашей компании":"Business performance and trends"}/><section className="surface rounded-2xl p-8 text-center"><ChartNoAxesCombined className="mx-auto mb-4 text-zinc-500" size={28}/><h2 className="text-base font-semibold">{ru?"Сначала создайте компанию":"Create a workspace first"}</h2><p className="mt-2 text-sm text-zinc-500">{ru?"После подключения появится аналитика реальных заказов.":"Live order analytics will appear after you create a workspace."}</p><Link href="/workspaces/new" className="mt-5 inline-flex rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white">{ru?"Создать компанию":"Create workspace"}</Link></section></>;
   const organizationId=workspace.organization.id;
   const now=new Date();
-  const currentStart=new Date(now.getTime()-30*DAY);
-  const previousStart=new Date(now.getTime()-60*DAY);
+  const currentStart=startOfZonedDay(workspace.organization.timezone,now,30);
+  const previousStart=startOfZonedDay(workspace.organization.timezone,now,60);
   const [currentOrders,previousOrders,currentCompleted,previousCompleted,statusGroups,topProducts,newCustomers]=await Promise.all([
     prisma.order.count({where:{organizationId,createdAt:{gte:currentStart}}}),
     prisma.order.count({where:{organizationId,createdAt:{gte:previousStart,lt:currentStart}}}),
-    prisma.order.aggregate({where:{organizationId,status:"COMPLETED",createdAt:{gte:currentStart}},_sum:{totalAmount:true},_count:{_all:true}}),
-    prisma.order.aggregate({where:{organizationId,status:"COMPLETED",createdAt:{gte:previousStart,lt:currentStart}},_sum:{totalAmount:true},_count:{_all:true}}),
+    prisma.order.aggregate({where:{organizationId,status:"COMPLETED",completedAt:{gte:currentStart}},_sum:{totalAmount:true},_count:{_all:true}}),
+    prisma.order.aggregate({where:{organizationId,status:"COMPLETED",completedAt:{gte:previousStart,lt:currentStart}},_sum:{totalAmount:true},_count:{_all:true}}),
     prisma.order.groupBy({by:["status"],where:{organizationId,createdAt:{gte:currentStart}},_count:{_all:true}}),
-    prisma.orderItem.groupBy({by:["nameSnapshot"],where:{organizationId,order:{organizationId,status:"COMPLETED",createdAt:{gte:currentStart}}},_sum:{lineTotalAmount:true},_count:{_all:true},orderBy:{_sum:{lineTotalAmount:"desc"}},take:6}),
+    prisma.orderItem.groupBy({by:["nameSnapshot"],where:{organizationId,order:{organizationId,status:"COMPLETED",completedAt:{gte:currentStart}}},_sum:{lineTotalAmount:true},_count:{_all:true},orderBy:{_sum:{lineTotalAmount:"desc"}},take:6}),
     prisma.customer.count({where:{organizationId,createdAt:{gte:currentStart}}})
   ]);
   const currentValue=currentCompleted._sum.totalAmount??0;

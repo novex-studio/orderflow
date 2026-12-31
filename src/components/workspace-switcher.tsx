@@ -9,11 +9,13 @@ type WorkspaceOption = {
 export function WorkspaceSwitcher({
   locale,
   memberships,
-  activeOrganizationId
+  activeOrganizationId,
+  mobile = false
 }: {
   locale: string;
   memberships: WorkspaceOption[];
   activeOrganizationId: string;
+  mobile?: boolean;
 }) {
   const ru = locale === "ru";
 
@@ -21,7 +23,7 @@ export function WorkspaceSwitcher({
     return (
       <Link
         href={`/${locale}/workspaces/new`}
-        className="hidden rounded-lg border border-line px-3 py-2 text-xs text-zinc-300 transition hover:border-accent/50 hover:text-white sm:inline-flex"
+        className={mobile ? "inline-flex rounded-lg border border-line px-3 py-2 text-xs text-zinc-300 transition hover:border-accent/50 hover:text-white" : "hidden rounded-lg border border-line px-3 py-2 text-xs text-zinc-300 transition hover:border-accent/50 hover:text-white sm:inline-flex"}
       >
         {ru ? "Создать компанию" : "Create workspace"}
       </Link>
@@ -29,16 +31,16 @@ export function WorkspaceSwitcher({
   }
 
   return (
-    <form action={switchWorkspace} className="hidden items-center gap-2 sm:flex">
+    <form action={switchWorkspace} className={mobile ? "flex w-full items-center gap-2" : "hidden items-center gap-2 sm:flex"}>
       <input type="hidden" name="locale" value={locale}/>
-      <label htmlFor="active-workspace" className="sr-only">
+      <label htmlFor={mobile ? "active-workspace-mobile" : "active-workspace"} className="sr-only">
         {ru ? "Активная компания" : "Active workspace"}
       </label>
       <select
-        id="active-workspace"
+        id={mobile ? "active-workspace-mobile" : "active-workspace"}
         name="organizationId"
         defaultValue={activeOrganizationId}
-        className="max-w-[180px] rounded-lg border border-line bg-[#111114] px-2.5 py-2 text-xs text-zinc-300 outline-none focus:border-accent"
+        className={mobile ? "min-w-0 flex-1 rounded-lg border border-line bg-[#111114] px-2.5 py-2 text-xs text-zinc-300 outline-none focus:border-accent" : "max-w-[180px] rounded-lg border border-line bg-[#111114] px-2.5 py-2 text-xs text-zinc-300 outline-none focus:border-accent"}
       >
         {memberships.map((membership) => (
           <option key={membership.organizationId} value={membership.organizationId}>

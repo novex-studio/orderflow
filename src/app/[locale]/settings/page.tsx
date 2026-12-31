@@ -1,4 +1,31 @@
-import {getTranslations} from "next-intl/server";
-import {Globe2, Wallet, Clock3, Building2} from "lucide-react";
+import {getTranslations, getLocale} from "next-intl/server";
 import {PageHeading} from "@/components/page-heading";
-export default async function SettingsPage(){const t=await getTranslations();const rows=[{label:t("settings.workspace"),value:"NOVEX Demo Workspace",icon:Building2},{label:t("settings.locale"),value:"English (US)",icon:Globe2},{label:t("settings.currency"),value:"USD — US Dollar",icon:Wallet},{label:t("settings.timezone"),value:"UTC",icon:Clock3}];return <><PageHeading title={t("settings.title")} subtitle={t("settings.subtitle")}/><section className="surface max-w-3xl rounded-2xl p-5 md:p-7"><h2 className="mb-5 text-sm font-semibold">{t("settings.workspace")}</h2>{rows.map(({label,value,icon:Icon})=><div key={label} className="flex items-center justify-between gap-4 border-t border-line py-4 first:border-0"><span className="flex items-center gap-3 text-xs text-zinc-400"><Icon size={16}/>{label}</span><span className="text-xs text-zinc-200">{value}</span></div>)}<p className="mt-4 rounded-xl bg-white/[.035] p-3 text-xs text-zinc-500">{t("settings.notReady")}</p></section></>;}
+import {OrganizationSettingsForm} from "@/components/organization-settings-form";
+import {getActiveWorkspace} from "@/lib/workspace-access";
+
+export default async function SettingsPage() {
+  const [t, locale, workspace, adminWorkspace] = await Promise.all([
+    getTranslations(),
+    getLocale(),
+    getActiveWorkspace("VIEWER"),
+    getActiveWorkspace("ADMIN")
+  ]);
+  const organization = workspace?.organization;
+  return (
+    <>
+      <PageHeading title={t("settings.title")} subtitle={t("settings.subtitle")}/>
+      {organization ? (
+        <OrganizationSettingsForm
+          locale={locale}
+          currency={organization.currency}
+          timezone={organization.timezone}
+          canEdit={Boolean(adminWorkspace)}
+        />
+      ) : (
+        <section className="surface max-w-3xl rounded-2xl p-5 text-sm text-zinc-400">
+          {locale === "ru" ? "Сначала выберите рабочее пространство." : "Select a workspace first."}
+        </section>
+      )}
+    </>
+  );
+}

@@ -1,13 +1,10 @@
 name: Provision database schema
 
 on:
-  push:
-    branches:
-      - feat/orderflow-auth-tenancy
   workflow_dispatch:
     inputs:
       confirm:
-        description: "Type PUSH to apply prisma/schema.prisma to the Neon database"
+        description: "Type PUSH to apply the reviewed additive OrderFlow SQL migrations to Neon"
         required: true
         type: string
 
@@ -16,16 +13,17 @@ permissions:
 
 jobs:
   push-schema:
-    if: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[apply-db]')) || (github.event_name == 'workflow_dispatch' && inputs.confirm == 'PUSH') }}
+    if: ${{ inputs.confirm == 'PUSH' }}
     runs-on: ubuntu-latest
+    environment: database-migrations
     steps:
       - name: Configure Git object format
         run: git config --global init.defaultObjectFormat sha256
 
-      - name: Checkout
+      - name: Checkout selected branch
         uses: actions/checkout@v4
         with:
-          ref: feat/orderflow-auth-tenancy
+          ref: ${{ github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -38,9 +36,29 @@ jobs:
       - name: Validate Prisma schema
         run: npx prisma validate
         env:
-          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.NEON_TEAM_AUDIT_DATABASE_URL }}
 
-      - name: Apply database schema
-        run: npx prisma db push
+      - name: Apply additive Telegram idempotency migration
+        run: npx prisma db execute --file prisma/migrations/20261228_add_telegram_update_id/migration.sql --schema prisma/schema.prisma
         env:
-          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.NEON_TEAM_AUDIT_DATABASE_URL }}
+
+      - name: Apply additive Telegram customer identity migration
+        run: npx prisma db execute --file prisma/migrations/20261228_add_telegram_customer_identity/migration.sql --schema prisma/schema.prisma
+        env:
+          DATABASE_URL: ${{ secrets.NEON_TEAM_AUDIT_DATABASE_URL }}
+
+      - name: Apply additive order completion timestamp migration
+        run: npx prisma db execute --file prisma/migrations/20261228_add_order_completed_at/migration.sql --schema prisma/schema.prisma
+        env:
+          DATABASE_URL: ${{ secrets.NEON_TEAM_AUDIT_DATABASE_URL }}
+
+      - name: Apply additive invitation table migration
+        run: npx prisma db execute --file prisma/migrations/20261230_add_invitation_table/migration.sql --schema prisma/schema.prisma
+        env:
+          DATABASE_URL: ${{ secrets.NEON_TEAM_AUDIT_DATABASE_URL }}
+
+      - name: Apply additive audit log table migration
+        run: npx prisma db execute --file prisma/migrations/20261230_add_audit_log_table/migration.sql --schema prisma/schema.prisma
+        env:
+          DATABASE_URL: ${{ secrets.NEON_TEAM_AUDIT_DATABASE_URL }}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {LockKeyhole} from "lucide-react";
 import {AuthForm} from "@/components/auth-form";
+import {isEmailVerificationEnabled} from "@/lib/email";
 
 export default async function LoginPage({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
@@ -15,7 +16,7 @@ export default async function LoginPage({params}: {params: Promise<{locale: stri
         <p className="mt-2 text-sm text-zinc-500">{ru ? "Войдите в рабочее пространство." : "Sign in to your workspace."}</p>
       </div>
       <section className="surface rounded-2xl p-6">
-        <AuthForm mode="login" locale={locale}/>
+        <AuthForm mode="login" locale={locale} emailVerificationEnabled={isEmailVerificationEnabled()}/>
         <p className="mt-5 text-center text-xs text-zinc-500">
           {ru ? "Ещё нет аккаунта?" : "New to OrderFlow?"}{" "}
           <Link className="font-medium text-violet-300 hover:text-white" href={`/${locale}/register`}>{ru ? "Создать аккаунт" : "Create an account"}</Link>
